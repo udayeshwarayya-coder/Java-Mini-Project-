@@ -1,0 +1,6 @@
+{
+  "name": "Department Activity Report Generator",
+  "description": "VTU academic activity report generator and complete Java 17 Spring Boot 3 project blueprint with Supabase PostgreSQL, Supabase Storage, admin authentication, and interactive 3D architecture effects.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
