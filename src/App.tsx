@@ -353,7 +353,7 @@ export default function App() {
             {/* Clean 4-column institutional stats strip */}
             <section className="grid grid-cols-2 gap-6 border-y border-[#E2DDD3] py-7 md:grid-cols-4">
               <div>
-                <p className="text-xs text-[#78716C]">Sample Activities</p>
+                <p className="text-xs text-[#78716C]">Activities Logged</p>
                 <p className="mt-1 font-mono text-2xl font-medium tabular-nums text-[#1C1917]">
                   {activities.length}
                 </p>
@@ -398,40 +398,60 @@ export default function App() {
                 </button>
               </div>
 
-              <div className="grid gap-6 md:grid-cols-3">
-                {activities.slice(0, 3).map((activity) => (
-                  <TiltCard3D key={activity.id} className="rounded-xl">
-                    <button
-                      type="button"
-                      onClick={() => setPreviewActivity(activity)}
-                      className="group flex h-full w-full flex-col overflow-hidden rounded-xl border border-[#E2DDD3] bg-white text-left transition-shadow hover:shadow-md"
-                    >
-                      <PhotoCardImage
-                        src={activity.photos[0]?.url}
-                        alt={activity.title}
-                        fallbackTitle={activity.title}
-                      />
-                      <div className="flex flex-1 flex-col p-5">
-                        <p className="text-xs text-[#78716C]">
-                          <span>{ACTIVITY_TYPE_LABELS[activity.type]}</span>
-                          <span aria-hidden="true"> · </span>
-                          <span className="font-mono tabular-nums">{activity.date}</span>
-                        </p>
-                        <h3 className="mt-1.5 font-serif text-lg font-semibold leading-snug text-[#1C1917]">
-                          {activity.title}
-                        </h3>
-                        <p className="mt-auto pt-3 text-xs text-[#57534E]">
-                          {activity.venue}
-                          <span aria-hidden="true"> · </span>
-                          <span className="font-mono tabular-nums">
-                            {activity.participantCount} participants
-                          </span>
-                        </p>
-                      </div>
-                    </button>
-                  </TiltCard3D>
-                ))}
-              </div>
+              {activities.length === 0 ? (
+                <div className="rounded-xl border border-[#E2DDD3] bg-white px-6 py-12 text-center">
+                  <h3 className="font-serif text-lg font-semibold text-[#1C1917]">
+                    No activities added yet
+                  </h3>
+                  <p className="mt-1.5 text-sm text-[#57534E]">
+                    Sign in as admin and add your first activity to generate a formatted individual
+                    VTU / BLDEACET report.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleOpenCreate}
+                    className="mt-5 inline-flex items-center gap-2 rounded-lg bg-[#1E3A8A] px-4 py-2 text-sm font-semibold text-white hover:bg-[#172E6E]"
+                  >
+                    <Plus className="h-4 w-4" />
+                    {isAdmin ? 'Add First Activity' : 'Sign In to Add'}
+                  </button>
+                </div>
+              ) : (
+                <div className="grid gap-6 md:grid-cols-3">
+                  {activities.slice(0, 3).map((activity) => (
+                    <TiltCard3D key={activity.id} className="rounded-xl">
+                      <button
+                        type="button"
+                        onClick={() => setPreviewActivity(activity)}
+                        className="group flex h-full w-full flex-col overflow-hidden rounded-xl border border-[#E2DDD3] bg-white text-left transition-shadow hover:shadow-md"
+                      >
+                        <PhotoCardImage
+                          src={activity.photos[0]?.url}
+                          alt={activity.title}
+                          fallbackTitle={activity.title}
+                        />
+                        <div className="flex flex-1 flex-col p-5">
+                          <p className="text-xs text-[#78716C]">
+                            <span>{ACTIVITY_TYPE_LABELS[activity.type]}</span>
+                            <span aria-hidden="true"> · </span>
+                            <span className="font-mono tabular-nums">{activity.date}</span>
+                          </p>
+                          <h3 className="mt-1.5 font-serif text-lg font-semibold leading-snug text-[#1C1917]">
+                            {activity.title}
+                          </h3>
+                          <p className="mt-auto pt-3 text-xs text-[#57534E]">
+                            {activity.venue}
+                            <span aria-hidden="true"> · </span>
+                            <span className="font-mono tabular-nums">
+                              {activity.participantCount} participants
+                            </span>
+                          </p>
+                        </div>
+                      </button>
+                    </TiltCard3D>
+                  ))}
+                </div>
+              )}
             </section>
           </div>
         )}
@@ -442,7 +462,7 @@ export default function App() {
             <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#E2DDD3] pb-6">
               <div>
                 <p className="text-xs font-medium text-[#78716C]">
-                  Department of Computer Science and Engineering
+                  BLDEA’s V. P. Dr. P. G. Halakatti CET, Vijayapura · VTU
                 </p>
                 <h2 className="mt-1 font-serif text-3xl font-semibold text-[#1C1917]">
                   Activity Reports Archive

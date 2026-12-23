@@ -5,9 +5,6 @@ import {
   AlignmentType,
   BorderStyle,
   Document,
-  Footer,
-  Header,
-  HeadingLevel,
   ImageRun,
   Packer,
   PageBreak,
@@ -18,6 +15,7 @@ import {
   TableRow,
   TextRun,
   WidthType,
+  Footer,
 } from 'docx';
 
 export type ExportReportStatus = 'DRAFT' | 'UNDER_REVIEW' | 'FINAL';
@@ -47,13 +45,21 @@ export interface ExportActivityEntry {
 
 export interface ExportReportContent {
   reportTitle: string;
+  reportSubtitle?: string;
+  universityName?: string;
   collegeName: string;
+  collegeShortName?: string;
+  principalName?: string;
   departmentName: string;
   academicYear: string;
   preparedBy: string;
+  usn?: string;
   certificateText: string;
+  acknowledgementText?: string;
+  abstractText?: string;
   overallOutcomes: string;
   conclusion: string;
+  referencesText?: string;
   coordinatorSignatoryName: string;
   coordinatorSignatoryTitle: string;
   hodSignatoryName: string;
@@ -72,6 +78,14 @@ export interface ExportableReport {
   approvedAt: string | null;
   content: ExportReportContent;
 }
+
+const VTU_LINE_1 = 'VISVESVARAYA TECHNOLOGICAL UNIVERSITY,';
+const VTU_LINE_2 = 'JNANA SANGAMA, BELAGAVI, KARNATAKA';
+const COLLEGE_FULL_DEFAULT =
+  'B.L.D.E. Association’s VACHANA PITAMAHA DR. P. G. HALAKATTI COLLEGE OF ENGINEERING AND TECHNOLOGY, VIJAYAPURA – 586103';
+const COLLEGE_SHORT_DEFAULT =
+  'BLDEA’s V. P. Dr. P. G. Halakatti College of Engineering and Technology, Vijayapura';
+const PRINCIPAL_DEFAULT = 'Dr. Manjunath P.';
 
 const TYPE_LABEL_MAP: Record<string, string> = {
   WORKSHOP: 'Workshop',
@@ -115,32 +129,41 @@ function resolveLocalImageBuffer(url: string): { buffer: Buffer; ext: 'jpg' | 'p
   return null;
 }
 
-function buildTocEntries(content: ExportReportContent) {
-  const entries: Array<{ title: string; page: number }> = [
-    { title: 'Certificate', page: 2 },
-    { title: 'Table of Contents', page: 3 },
-    { title: 'Summary of Activities', page: 4 },
+function buildDepartmentToc(content: ExportReportContent, hasRefs: boolean) {
+  const rows: Array<{ sl: string; title: string; page: number }> = [
+    { sl: '1', title: 'Abstract', page: 5 },
+    { sl: '2', title: 'Summary of Activities', page: 5 },
   ];
-  let pageCursor = 5;
+  let cursor = 6;
   content.activities.forEach((act, idx) => {
-    entries.push({ title: `${idx + 1}. ${act.title}`, page: pageCursor });
-    pageCursor += 1;
+    rows.push({
+      sl: `3.${idx + 1}`,
+      title: act.title,
+      page: cursor,
+    });
+    cursor += 1;
   });
-  entries.push({ title: 'Consolidated Outcomes', page: pageCursor });
-  entries.push({ title: 'Conclusion & Signatories', page: pageCursor });
-  return entries;
+  const outSl = '4';
+  const conSl = '5';
+  const refSl = '6';
+  rows.push({ sl: outSl, title: 'Consolidated Outcomes', page: cursor });
+  rows.push({ sl: conSl, title: 'Conclusion', page: cursor });
+  if (hasRefs) {
+    rows.push({ sl: refSl, title: 'References', page: cursor });
+  }
+  return { rows, hasRefs, outSl, conSl, refSl, finalPage: cursor };
 }
 
 export async function generateReportPdfBuffer(report: ExportableReport): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({
       size: 'A4',
-      margins: { top: 64, bottom: 64, left: 60, right: 60 },
+      margins: { top: 62, bottom: 72, left: 62, right: 62 },
       bufferPages: true,
       info: {
         Title: report.content.reportTitle,
         Author: report.content.preparedBy,
-        Subject: `${report.content.departmentName} Activity Report (${report.content.academicYear})`,
+        Subject: `${report.content.departmentName} — Department Activity Report`,
       },
     });
 
@@ -150,288 +173,392 @@ export async function generateReportPdfBuffer(report: ExportableReport): Promise
     doc.on('error', reject);
 
     const { content } = report;
+    const activities = content.activities || [];
+    const collegeFull = content.collegeName || COLLEGE_FULL_DEFAULT;
+    const collegeShort = content.collegeShortName || COLLEGE_SHORT_DEFAULT;
+    const deptUpper = (content.departmentName || 'DEPARTMENT OF CSE (AI & ML)').toUpperCase();
+    const hodName = content.hodSignatoryName || 'Dr. Sumangala Biradar';
+    const coordName = content.coordinatorSignatoryName || activities[0]?.coordinator || 'Faculty Coordinator';
+    const principalName = content.principalName || PRINCIPAL_DEFAULT;
+    const totalParticipants = activities.reduce((sum, a) => sum + (a.participantCount || 0), 0);
+    const refs = (content.referencesText || '').trim();
+    const hasRefs = refs.length > 0;
+    const toc = buildDepartmentToc(content, hasRefs);
+
+    const vtuLogo = resolveLocalImageBuffer('/src/assets/images/vtu_logo.png');
+    const bldeaLogo = resolveLocalImageBuffer('/src/assets/images/bldea_logo.png');
+
+    const ink = '#111111';
+    const red = '#B91C1C';
+    const green = '#0F9D58';
     const navy = '#1E3A8A';
-    const ink = '#1C1917';
-    const muted = '#57534E';
-    const border = '#D6CEBE';
+    const frameColor = '#555555';
     const pageWidth = doc.page.width - doc.page.margins.left - doc.page.margins.right;
-    const totalParticipants = content.activities.reduce((sum, a) => sum + a.participantCount, 0);
+    const rangeLabel =
+      report.dateFrom && report.dateTo && report.dateFrom !== report.dateTo
+        ? `${report.dateFrom} to ${report.dateTo}`
+        : report.dateFrom || content.academicYear;
 
-    // ── Page 1: Cover Page ──
-    doc.rect(42, 42, doc.page.width - 84, doc.page.height - 84).lineWidth(1).strokeColor(border).stroke();
-    doc.rect(48, 48, doc.page.width - 96, doc.page.height - 96).lineWidth(0.5).strokeColor(navy).stroke();
+    // ── Page 1: Cover Page (VTU / BLDEACET Reference Layout) ──
+    doc.font('Times-Roman').fontSize(12).fillColor(ink).text(VTU_LINE_1, { align: 'center' });
+    doc.moveDown(0.25);
+    doc.font('Times-Roman').fontSize(12).fillColor(ink).text(VTU_LINE_2, { align: 'center' });
 
-    doc.moveDown(4);
-    doc.font('Times-Bold').fontSize(13).fillColor(navy).text(content.collegeName.toUpperCase(), {
+    doc.moveDown(1.3);
+    if (vtuLogo) {
+      const logoSize = 86;
+      doc.image(vtuLogo.buffer, (doc.page.width - logoSize) / 2, doc.y, { fit: [logoSize, logoSize] });
+      doc.y += logoSize + 18;
+    }
+
+    doc.font('Times-Roman').fontSize(12).fillColor(ink).text('DEPARTMENT ACTIVITY REPORT', { align: 'center' });
+    if (content.reportSubtitle) {
+      doc.moveDown(0.3);
+      doc.font('Times-Roman').fontSize(11).fillColor(ink).text(content.reportSubtitle, { align: 'center' });
+    }
+
+    doc.moveDown(1.6);
+    doc.font('Times-Bold').fontSize(17).fillColor(ink).text(content.reportTitle, {
       align: 'center',
-      characterSpacing: 0.6,
+      lineGap: 4,
     });
-    doc.moveDown(0.6);
-    doc.font('Helvetica').fontSize(11).fillColor(muted).text(content.departmentName, {
-      align: 'center',
-    });
+    doc.moveDown(0.8);
+    doc.font('Times-Roman').fontSize(11).fillColor(ink).text(
+      `Reporting Period: ${rangeLabel}  ·  ${activities.length} ${activities.length === 1 ? 'Activity' : 'Activities'}  ·  ${totalParticipants} Participants`,
+      { align: 'center' }
+    );
+    doc.moveDown(0.35);
+    doc.font('Times-Roman').fontSize(10.5).fillColor(ink).text(
+      `Ref: ${report.reportCode}  ·  Version ${report.currentVersion} (${report.status})`,
+      { align: 'center' }
+    );
 
-    doc.moveDown(3);
-    doc.moveTo(160, doc.y).lineTo(doc.page.width - 160, doc.y).lineWidth(1.5).strokeColor(navy).stroke();
     doc.moveDown(2.2);
-
-    doc.font('Times-Bold').fontSize(26).fillColor(ink).text(content.reportTitle, {
-      align: 'center',
-      lineGap: 6,
-    });
-    doc.moveDown(1.2);
-    doc.font('Helvetica').fontSize(12).fillColor(muted).text(
-      `Academic Year: ${content.academicYear}`,
-      { align: 'center' }
-    );
-    if (report.dateFrom && report.dateTo) {
-      doc.moveDown(0.4);
-      doc.text(`Reporting Period: ${report.dateFrom} to ${report.dateTo}`, { align: 'center' });
-    }
-    doc.moveDown(0.4);
-    doc.text(`Reference: ${report.reportCode}   |   Version ${report.currentVersion} (${report.status})`, {
-      align: 'center',
+    const metaLabelX = doc.page.margins.left + 44;
+    const metaColonX = doc.page.margins.left + 215;
+    const metaRows: Array<[string, string]> = [
+      ['PREPARED BY', content.preparedBy],
+      ['COORDINATOR', coordName],
+      ['ACADEMIC YEAR', content.academicYear],
+    ];
+    metaRows.forEach(([k, v]) => {
+      const y = doc.y;
+      doc.font('Times-Roman').fontSize(11).fillColor(ink).text(k, metaLabelX, y, { width: 165 });
+      doc.text(`: ${v}`, metaColonX, y, { width: 220 });
+      doc.y = y + 20;
     });
 
-    doc.moveDown(5);
-    doc.moveTo(160, doc.y).lineTo(doc.page.width - 160, doc.y).lineWidth(0.75).strokeColor(border).stroke();
-    doc.moveDown(2);
-
-    doc.font('Helvetica-Bold').fontSize(10).fillColor(navy).text('SUBMITTED BY', { align: 'center' });
-    doc.moveDown(0.4);
-    doc.font('Times-Roman').fontSize(13).fillColor(ink).text(content.preparedBy, { align: 'center' });
-    doc.moveDown(0.3);
-    doc.font('Helvetica').fontSize(10).fillColor(muted).text(
-      `Total Activities: ${content.activities.length}   ·   Total Participants: ${totalParticipants}`,
-      { align: 'center' }
-    );
-    if (report.approvedBy && report.approvedAt) {
-      doc.moveDown(0.8);
-      doc.font('Helvetica').fontSize(9.5).fillColor(muted).text(
-        `Approved by ${report.approvedBy} on ${report.approvedAt.slice(0, 10)}`,
-        { align: 'center' }
-      );
+    doc.moveDown(1.6);
+    if (bldeaLogo) {
+      const cLogoSize = 88;
+      doc.image(bldeaLogo.buffer, (doc.page.width - cLogoSize) / 2, doc.y, { fit: [cLogoSize, cLogoSize] });
+      doc.y += cLogoSize + 18;
     }
+
+    doc.font('Times-Roman').fontSize(11).fillColor(ink).text(deptUpper, { align: 'center' });
+    doc.moveDown(0.35);
+    doc.font('Times-Roman').fontSize(10.5).fillColor(ink).text(collegeFull, {
+      align: 'center',
+      lineGap: 3,
+    });
+    doc.moveDown(0.4);
+    doc.font('Times-Roman').fontSize(11).fillColor(ink).text(content.academicYear, { align: 'center' });
 
     // ── Page 2: Certificate Page ──
     doc.addPage();
-    doc.moveDown(3);
-    doc.font('Times-Bold').fontSize(20).fillColor(navy).text('CERTIFICATE', { align: 'center' });
-    doc.moveDown(0.5);
-    doc.moveTo(210, doc.y).lineTo(doc.page.width - 210, doc.y).lineWidth(1).strokeColor(navy).stroke();
-    doc.moveDown(2.5);
-
-    doc.font('Times-Roman').fontSize(12.5).fillColor(ink).text(content.certificateText, {
-      align: 'justify',
-      lineGap: 8,
+    doc.moveDown(0.6);
+    doc.font('Times-Bold').fontSize(13.5).fillColor(red).text(collegeShort, {
+      align: 'center',
+      lineGap: 4,
     });
-
-    doc.moveDown(5);
-    const sigY = doc.y;
-    const leftX = doc.page.margins.left;
-    const rightX = doc.page.margins.left + pageWidth / 2 + 20;
-    const sigWidth = pageWidth / 2 - 20;
-
-    doc.moveTo(leftX + 10, sigY).lineTo(leftX + sigWidth - 10, sigY).lineWidth(0.75).strokeColor(ink).stroke();
-    doc.moveTo(rightX + 10, sigY).lineTo(rightX + sigWidth - 10, sigY).lineWidth(0.75).strokeColor(ink).stroke();
-
-    doc.font('Helvetica-Bold').fontSize(10.5).fillColor(ink);
-    doc.text(content.coordinatorSignatoryName, leftX, sigY + 8, { width: sigWidth, align: 'center' });
-    doc.text(content.hodSignatoryName, rightX, sigY + 8, { width: sigWidth, align: 'center' });
-
-    doc.font('Helvetica').fontSize(9.5).fillColor(muted);
-    doc.text(content.coordinatorSignatoryTitle, leftX, sigY + 23, { width: sigWidth, align: 'center' });
-    doc.text(content.hodSignatoryTitle, rightX, sigY + 23, { width: sigWidth, align: 'center' });
-
-    // ── Page 3: Table of Contents ──
-    doc.addPage();
-    doc.font('Times-Bold').fontSize(18).fillColor(navy).text('Table of Contents');
-    doc.moveDown(0.4);
-    doc.moveTo(doc.page.margins.left, doc.y).lineTo(doc.page.width - doc.page.margins.right, doc.y).lineWidth(0.75).strokeColor(border).stroke();
     doc.moveDown(1.2);
-
-    const tocEntries = buildTocEntries(content);
-    tocEntries.forEach((entry) => {
-      const rowY = doc.y;
-      doc.font('Helvetica').fontSize(11).fillColor(ink).text(entry.title, doc.page.margins.left, rowY, {
-        width: pageWidth - 50,
-      });
-      doc.font('Courier').fontSize(10.5).fillColor(muted).text(
-        String(entry.page),
-        doc.page.margins.left + pageWidth - 40,
-        rowY,
-        { width: 40, align: 'right' }
-      );
-      doc.moveDown(0.65);
+    if (bldeaLogo) {
+      const cLogoSize = 96;
+      doc.image(bldeaLogo.buffer, (doc.page.width - cLogoSize) / 2, doc.y, { fit: [cLogoSize, cLogoSize] });
+      doc.y += cLogoSize + 24;
+    }
+    doc.font('Times-Roman').fontSize(11.5).fillColor(red).text(deptUpper, { align: 'center' });
+    doc.moveDown(2);
+    doc.font('Times-Bold').fontSize(15).fillColor(green).text('CERTIFICATE', { align: 'center' });
+    doc.moveDown(2);
+    doc.font('Times-Roman').fontSize(12).fillColor(ink).text(content.certificateText, {
+      align: 'justify',
+      lineGap: 7,
     });
 
-    // ── Page 4: Summary Table ──
+    const certSigY = doc.page.height - 170;
+    const halfW = pageWidth / 2 - 12;
+    doc.font('Times-Roman').fontSize(11.5).fillColor(ink);
+    doc.text(`${content.coordinatorSignatoryTitle || 'Faculty Coordinator'}: __________`, doc.page.margins.left, certSigY, { width: halfW });
+    doc.text('Head of Department: ____________', doc.page.margins.left + pageWidth / 2 + 12, certSigY, {
+      width: halfW,
+    });
+    doc.text(coordName, doc.page.margins.left, certSigY + 22, { width: halfW });
+    doc.text(hodName, doc.page.margins.left + pageWidth / 2 + 12, certSigY + 22, { width: halfW });
+
+    // ── Page 3: Acknowledgement Page ──
     doc.addPage();
-    doc.font('Times-Bold').fontSize(18).fillColor(navy).text('Summary of Activities');
-    doc.moveDown(0.4);
-    doc.font('Helvetica').fontSize(10).fillColor(muted).text(
-      `Total Events: ${content.activities.length}  |  Total Participants: ${totalParticipants}`
-    );
-    doc.moveDown(1);
-
-    const colWidths = [32, 68, 155, 72, 92, 56];
-    const tableHeaders = ['#', 'Date', 'Activity Title', 'Type', 'Coordinator', 'Count'];
-    let tableY = doc.y;
-
-    // Header row
-    doc.rect(doc.page.margins.left, tableY, pageWidth, 24).fill(navy);
-    let colX = doc.page.margins.left;
-    doc.font('Helvetica-Bold').fontSize(8.5).fillColor('#FFFFFF');
-    tableHeaders.forEach((h, i) => {
-      doc.text(h, colX + 5, tableY + 7, { width: colWidths[i] - 10, align: i === 5 ? 'right' : 'left' });
-      colX += colWidths[i];
-    });
-    tableY += 24;
-
-    content.activities.forEach((act, idx) => {
-      const rowHeight = Math.max(26, Math.ceil(act.title.length / 30) * 14 + 10);
-      if (tableY + rowHeight > doc.page.height - 80) {
-        doc.addPage();
-        tableY = doc.page.margins.top;
-      }
-      if (idx % 2 === 1) {
-        doc.rect(doc.page.margins.left, tableY, pageWidth, rowHeight).fill('#F8F6F1');
-      }
-      doc.rect(doc.page.margins.left, tableY, pageWidth, rowHeight).lineWidth(0.4).strokeColor(border).stroke();
-
-      colX = doc.page.margins.left;
-      const cells = [
-        String(idx + 1),
-        act.date,
-        act.title,
-        labelForType(act.type),
-        act.coordinator,
-        String(act.participantCount),
-      ];
-      doc.font('Helvetica').fontSize(8.5).fillColor(ink);
-      cells.forEach((val, i) => {
-        doc.text(val, colX + 5, tableY + 7, { width: colWidths[i] - 10, align: i === 5 ? 'right' : 'left' });
-        colX += colWidths[i];
+    doc.moveDown(0.6);
+    doc.font('Times-Bold').fontSize(15).fillColor(green).text('ACKNOWLEDGEMENT', { align: 'center' });
+    doc.moveDown(2);
+    const ackBody =
+      content.acknowledgementText?.trim() ||
+      `We express our sincere gratitude to the faculty coordinators, Head of the Department ${hodName} (${deptUpper}), Principal ${principalName}, and the management of ${collegeShort} for their guidance and support.`;
+    ackBody.split(/\n{2,}/).forEach((para) => {
+      doc.font('Times-Roman').fontSize(11.8).fillColor(ink).text(para.trim(), {
+        align: 'justify',
+        lineGap: 6.5,
       });
-      tableY += rowHeight;
+      doc.moveDown(1);
     });
 
-    // ── Activity-wise Details Pages ──
-    content.activities.forEach((act, idx) => {
+    const ackSignY = doc.page.height - 165;
+    doc.font('Times-Roman').fontSize(11.5).fillColor(ink).text(
+      content.preparedBy,
+      doc.page.margins.left,
+      ackSignY,
+      { width: pageWidth, align: 'right' }
+    );
+    doc.font('Times-Roman').fontSize(10.5).fillColor(ink).text(
+      deptUpper,
+      doc.page.margins.left,
+      ackSignY + 18,
+      { width: pageWidth, align: 'right' }
+    );
+
+    // ── Page 4: Index (Table of Contents) ──
+    doc.addPage();
+    doc.moveDown(0.4);
+    doc.font('Times-Bold').fontSize(14).fillColor(ink).text('DEPARTMENT ACTIVITY REPORT', {
+      align: 'center',
+    });
+    doc.moveDown(0.35);
+    doc.font('Times-Bold').fontSize(11).fillColor(navy).text(content.reportTitle, { align: 'center' });
+    doc.moveDown(1.4);
+    doc.font('Times-Bold').fontSize(12.5).fillColor(ink).text('INDEX (TABLE OF CONTENTS)');
+    doc.moveDown(0.7);
+
+    const colW = [64, pageWidth - 134, 70];
+    let ty = doc.y;
+    const drawTocRow = (vals: [string, string, string], isHeader = false) => {
+      const rh = isHeader ? 26 : 24;
+      if (ty + rh > doc.page.height - 76) {
+        doc.addPage();
+        ty = doc.page.margins.top;
+      }
+      if (isHeader) {
+        doc.rect(doc.page.margins.left, ty, pageWidth, rh).fill('#EAEAEA');
+      }
+      doc.rect(doc.page.margins.left, ty, pageWidth, rh).lineWidth(0.6).strokeColor('#777777').stroke();
+      doc.moveTo(doc.page.margins.left + colW[0], ty).lineTo(doc.page.margins.left + colW[0], ty + rh).stroke();
+      doc
+        .moveTo(doc.page.margins.left + colW[0] + colW[1], ty)
+        .lineTo(doc.page.margins.left + colW[0] + colW[1], ty + rh)
+        .stroke();
+
+      doc.font(isHeader ? 'Times-Bold' : 'Times-Roman').fontSize(10.5).fillColor(ink);
+      doc.text(vals[0], doc.page.margins.left + 8, ty + 7, { width: colW[0] - 16, lineBreak: false });
+      doc.text(vals[1], doc.page.margins.left + colW[0] + 8, ty + 7, {
+        width: colW[1] - 16,
+        ellipsis: true,
+        lineBreak: false,
+      });
+      doc.text(vals[2], doc.page.margins.left + colW[0] + colW[1] + 8, ty + 7, {
+        width: colW[2] - 16,
+        lineBreak: false,
+      });
+      ty += rh;
+    };
+
+    drawTocRow(['Sl. No.', 'Contents', 'Page No.'], true);
+    toc.rows.forEach((r) => drawTocRow([r.sl, r.title, String(r.page)]));
+
+    // ── Page 5: 1. Abstract & 2. Summary of Activities ──
+    doc.addPage();
+    doc.font('Times-Bold').fontSize(13.5).fillColor(ink).text('1. Abstract');
+    doc.moveDown(0.5);
+    doc.font('Times-Roman').fontSize(11.3).fillColor(ink).text(
+      content.abstractText?.trim() || '',
+      { align: 'justify', lineGap: 5.5 }
+    );
+
+    doc.moveDown(1.3);
+    doc.font('Times-Bold').fontSize(13.5).fillColor(ink).text('2. Summary of Activities');
+    doc.moveDown(0.6);
+
+    const sCol = [34, 68, pageWidth - 34 - 68 - 66 - 92 - 54, 66, 92, 54];
+    const sHeaders = ['#', 'Date', 'Activity Title', 'Type', 'Coordinator', 'Count'];
+    let sy = doc.y;
+    const drawSumRow = (vals: string[], isHeader = false, isBold = false) => {
+      const rh = isHeader ? 26 : 28;
+      if (sy + rh > doc.page.height - 76) {
+        doc.addPage();
+        sy = doc.page.margins.top;
+      }
+      if (isHeader) {
+        doc.rect(doc.page.margins.left, sy, pageWidth, rh).fill('#EAEAEA');
+      }
+      doc.rect(doc.page.margins.left, sy, pageWidth, rh).lineWidth(0.5).strokeColor('#777777').stroke();
+      let x = doc.page.margins.left;
+      vals.forEach((val, idx) => {
+        if (idx > 0) {
+          doc.moveTo(x, sy).lineTo(x, sy + rh).stroke();
+        }
+        doc.font(isHeader || isBold ? 'Times-Bold' : 'Times-Roman').fontSize(9).fillColor(ink);
+        doc.text(val, x + 4, sy + 7, { width: sCol[idx] - 8, height: rh - 8, ellipsis: true });
+        x += sCol[idx];
+      });
+      sy += rh;
+    };
+
+    drawSumRow(sHeaders, true);
+    activities.forEach((a, idx) => {
+      drawSumRow([
+        String(idx + 1),
+        a.date,
+        a.title,
+        labelForType(a.type),
+        a.coordinator,
+        String(a.participantCount),
+      ]);
+    });
+    drawSumRow(['', '', 'Total Recorded Participants', '', '', String(totalParticipants)], false, true);
+
+    // ── Pages 6+: Activity-wise Details & Photos ──
+    activities.forEach((act, idx) => {
       doc.addPage();
-      doc.font('Helvetica').fontSize(9).fillColor(navy).text(
-        `ACTIVITY ${idx + 1}  ·  ${labelForType(act.type).toUpperCase()}  ·  ${act.accessionNo}`
+      doc.font('Times-Bold').fontSize(13.5).fillColor(ink).text(`3.${idx + 1} ${act.title}`);
+      doc.moveDown(0.25);
+      doc.font('Times-Italic').fontSize(10).fillColor(navy).text(
+        `${labelForType(act.type)}  ·  Ref: ${act.accessionNo}`
       );
-      doc.moveDown(0.3);
-      doc.font('Times-Bold').fontSize(17).fillColor(ink).text(act.title);
       doc.moveDown(0.6);
 
-      doc.rect(doc.page.margins.left, doc.y, pageWidth, 48).fill('#F8F6F1');
-      const boxY = doc.y;
-      doc.font('Helvetica-Bold').fontSize(8.5).fillColor(muted);
-      doc.text('Date', doc.page.margins.left + 10, boxY + 8);
-      doc.text('Venue', doc.page.margins.left + 125, boxY + 8);
-      doc.text('Participants', doc.page.margins.left + 350, boxY + 8);
+      let dy = doc.y;
+      const metaTable: Array<[string, string]> = [
+        ['Date', act.date],
+        ['Venue', act.venue],
+        ['Faculty Coordinator', act.coordinator],
+        ['Resource Person', act.resourcePerson],
+        ['Participants', String(act.participantCount)],
+      ];
+      metaTable.forEach(([label, val]) => {
+        const rh = 20;
+        doc.rect(doc.page.margins.left, dy, pageWidth, rh).lineWidth(0.5).strokeColor('#777777').stroke();
+        doc.moveTo(doc.page.margins.left + 140, dy).lineTo(doc.page.margins.left + 140, dy + rh).stroke();
+        doc.font('Times-Bold').fontSize(10).fillColor(ink).text(label, doc.page.margins.left + 7, dy + 5, {
+          width: 126,
+        });
+        doc.font('Times-Roman').fontSize(10).fillColor(ink).text(val, doc.page.margins.left + 147, dy + 5, {
+          width: pageWidth - 154,
+        });
+        dy += rh;
+      });
+      doc.y = dy + 14;
 
-      doc.font('Helvetica').fontSize(9.5).fillColor(ink);
-      doc.text(act.date, doc.page.margins.left + 10, boxY + 21);
-      doc.text(act.venue, doc.page.margins.left + 125, boxY + 21, { width: 215 });
-      doc.text(String(act.participantCount), doc.page.margins.left + 350, boxY + 21);
-      doc.y = boxY + 56;
+      doc.font('Times-Bold').fontSize(11.5).fillColor(ink).text('Objectives');
+      doc.moveDown(0.25);
+      doc.font('Times-Roman').fontSize(11).fillColor(ink).text(act.objectives || '', {
+        align: 'justify',
+        lineGap: 4.5,
+      });
 
-      doc.font('Helvetica').fontSize(9.5).fillColor(muted).text(
-        `Coordinator: ${act.coordinator}   |   Resource Person: ${act.resourcePerson}`
-      );
-      doc.moveDown(0.9);
+      doc.moveDown(0.75);
+      doc.font('Times-Bold').fontSize(11.5).fillColor(ink).text('Detailed Description');
+      doc.moveDown(0.25);
+      doc.font('Times-Roman').fontSize(11).fillColor(ink).text(act.description || '', {
+        align: 'justify',
+        lineGap: 4.5,
+      });
 
-      const addSection = (heading: string, body: string) => {
-        doc.font('Times-Bold').fontSize(12).fillColor(navy).text(heading);
-        doc.moveDown(0.25);
-        doc.font('Helvetica').fontSize(10).fillColor(ink).text(body, { lineGap: 3.5, align: 'justify' });
-        doc.moveDown(0.75);
-      };
+      doc.moveDown(0.75);
+      doc.font('Times-Bold').fontSize(11.5).fillColor(ink).text('Outcomes');
+      doc.moveDown(0.25);
+      doc.font('Times-Roman').fontSize(11).fillColor(ink).text(act.outcomes || '', {
+        align: 'justify',
+        lineGap: 4.5,
+      });
 
-      addSection('Objectives', act.objectives);
-      addSection('Detailed Description', act.description);
-      addSection('Outcomes', act.outcomes);
-
-      if (act.photos.length > 0) {
-        doc.font('Times-Bold').fontSize(12).fillColor(navy).text('Photographic Evidence');
+      if (act.photos && act.photos.length > 0) {
+        doc.moveDown(0.9);
+        doc.font('Times-Bold').fontSize(11.5).fillColor(ink).text('Photographic Evidence');
         doc.moveDown(0.4);
         act.photos.forEach((ph, pIdx) => {
           const imgData = resolveLocalImageBuffer(ph.url);
-          if (imgData && doc.y + 185 < doc.page.height - 70) {
+          if (imgData) {
+            if (doc.y + 185 > doc.page.height - 80) {
+              doc.addPage();
+            }
             try {
               doc.image(imgData.buffer, doc.page.margins.left, doc.y, {
-                fit: [pageWidth * 0.72, 165],
+                fit: [pageWidth * 0.8, 165],
+                align: 'center',
               });
-              doc.y += 170;
+              doc.y += 172;
             } catch {
-              // Skip unreadable image buffer gracefully
+              // Skip unreadable image gracefully
             }
           }
-          doc.font('Times-Italic').fontSize(9).fillColor(muted).text(
-            `Fig. ${idx + 1}.${pIdx + 1} — ${ph.caption || ph.fileName}`
+          doc.font('Times-Italic').fontSize(9.5).fillColor(ink).text(
+            `Figure 3.${idx + 1}.${pIdx + 1}: ${ph.caption || ph.fileName}`,
+            { align: 'center' }
           );
           doc.moveDown(0.6);
         });
       }
     });
 
-    // ── Final Page: Outcomes, Conclusion & Signatures ──
+    // ── Final Page: Consolidated Outcomes, Conclusion, Optional References & Signatures ──
     doc.addPage();
-    doc.font('Times-Bold').fontSize(18).fillColor(navy).text('Consolidated Outcomes');
-    doc.moveDown(0.4);
-    doc.font('Helvetica').fontSize(10.5).fillColor(ink).text(content.overallOutcomes, {
+    doc.font('Times-Bold').fontSize(13.5).fillColor(ink).text(`${toc.outSl}. Consolidated Outcomes`);
+    doc.moveDown(0.45);
+    doc.font('Times-Roman').fontSize(11.2).fillColor(ink).text(content.overallOutcomes || '', {
       align: 'justify',
-      lineGap: 4.5,
+      lineGap: 5,
     });
 
-    doc.moveDown(1.8);
-    doc.font('Times-Bold').fontSize(18).fillColor(navy).text('Conclusion');
-    doc.moveDown(0.4);
-    doc.font('Helvetica').fontSize(10.5).fillColor(ink).text(content.conclusion, {
+    doc.moveDown(1.2);
+    doc.font('Times-Bold').fontSize(13.5).fillColor(ink).text(`${toc.conSl}. Conclusion`);
+    doc.moveDown(0.45);
+    doc.font('Times-Roman').fontSize(11.2).fillColor(ink).text(content.conclusion || '', {
       align: 'justify',
-      lineGap: 4.5,
+      lineGap: 5,
     });
 
-    doc.moveDown(4.5);
-    const endSigY = doc.y;
-    doc.moveTo(leftX + 10, endSigY).lineTo(leftX + sigWidth - 10, endSigY).lineWidth(0.75).strokeColor(ink).stroke();
-    doc.moveTo(rightX + 10, endSigY).lineTo(rightX + sigWidth - 10, endSigY).lineWidth(0.75).strokeColor(ink).stroke();
+    if (hasRefs) {
+      doc.moveDown(1.2);
+      doc.font('Times-Bold').fontSize(13.5).fillColor(ink).text(`${toc.refSl}. References`);
+      doc.moveDown(0.45);
+      doc.font('Times-Roman').fontSize(10.8).fillColor(ink).text(refs, { lineGap: 4 });
+    }
 
-    doc.font('Helvetica-Bold').fontSize(10.5).fillColor(ink);
-    doc.text(content.coordinatorSignatoryName, leftX, endSigY + 8, { width: sigWidth, align: 'center' });
-    doc.text(content.hodSignatoryName, rightX, endSigY + 8, { width: sigWidth, align: 'center' });
+    const endSigY = Math.max(doc.y + 42, doc.page.height - 155);
+    if (endSigY + 45 > doc.page.height - 62) {
+      doc.addPage();
+    }
+    const finalSigY = Math.min(Math.max(doc.y + 42, doc.page.height - 155), doc.page.height - 120);
+    doc.font('Times-Roman').fontSize(11.2).fillColor(ink);
+    doc.text(`${content.coordinatorSignatoryTitle || 'Faculty Coordinator'}: __________`, doc.page.margins.left, finalSigY, { width: halfW });
+    doc.text('Head of Department: ____________', doc.page.margins.left + pageWidth / 2 + 12, finalSigY, {
+      width: halfW,
+    });
+    doc.text(coordName, doc.page.margins.left, finalSigY + 20, { width: halfW });
+    doc.text(hodName, doc.page.margins.left + pageWidth / 2 + 12, finalSigY + 20, { width: halfW });
 
-    doc.font('Helvetica').fontSize(9.5).fillColor(muted);
-    doc.text(content.coordinatorSignatoryTitle, leftX, endSigY + 23, { width: sigWidth, align: 'center' });
-    doc.text(content.hodSignatoryTitle, rightX, endSigY + 23, { width: sigWidth, align: 'center' });
-
-    // ── Running Header & Page Numbers on Pages 2..N ──
+    // ── Rectangular Border + Centered Page Number Inside Frame on EVERY Page ──
     const range = doc.bufferedPageRange();
-    for (let i = 1; i < range.count; i++) {
+    for (let i = 0; i < range.count; i++) {
       doc.switchToPage(range.start + i);
-      doc.font('Helvetica').fontSize(8).fillColor(muted).text(
-        `${content.departmentName}  ·  ${content.academicYear}`,
-        doc.page.margins.left,
-        28,
-        { width: pageWidth, align: 'left' }
-      );
-      doc.moveTo(doc.page.margins.left, 42).lineTo(doc.page.width - doc.page.margins.right, 42).lineWidth(0.4).strokeColor(border).stroke();
-
-      doc.moveTo(doc.page.margins.left, doc.page.height - 46).lineTo(doc.page.width - doc.page.margins.right, doc.page.height - 46).lineWidth(0.4).strokeColor(border).stroke();
-      doc.font('Helvetica').fontSize(8.5).fillColor(muted).text(
-        `Ref: ${report.reportCode} (v${report.currentVersion})`,
-        doc.page.margins.left,
-        doc.page.height - 38,
-        { width: pageWidth / 2, align: 'left' }
-      );
-      doc.font('Helvetica').fontSize(8.5).fillColor(muted).text(
-        `Page ${i + 1} of ${range.count}`,
-        doc.page.margins.left + pageWidth / 2,
-        doc.page.height - 38,
-        { width: pageWidth / 2, align: 'right' }
+      doc
+        .rect(36, 36, doc.page.width - 72, doc.page.height - 72)
+        .lineWidth(0.9)
+        .strokeColor(frameColor)
+        .stroke();
+      doc.font('Times-Roman').fontSize(10.5).fillColor(ink).text(
+        String(i + 1),
+        36,
+        doc.page.height - 56,
+        { width: doc.page.width - 72, align: 'center', lineBreak: false }
       );
     }
 
@@ -441,100 +568,153 @@ export async function generateReportPdfBuffer(report: ExportableReport): Promise
 
 export async function generateReportDocxBuffer(report: ExportableReport): Promise<Buffer> {
   const { content } = report;
-  const totalParticipants = content.activities.reduce((sum, a) => sum + a.participantCount, 0);
-  const tocEntries = buildTocEntries(content);
+  const activities = content.activities || [];
+  const collegeFull = content.collegeName || COLLEGE_FULL_DEFAULT;
+  const collegeShort = content.collegeShortName || COLLEGE_SHORT_DEFAULT;
+  const deptUpper = (content.departmentName || 'DEPARTMENT OF CSE (AI & ML)').toUpperCase();
+  const hodName = content.hodSignatoryName || 'Dr. Sumangala Biradar';
+  const coordName = content.coordinatorSignatoryName || activities[0]?.coordinator || 'Faculty Coordinator';
+  const principalName = content.principalName || PRINCIPAL_DEFAULT;
+  const totalParticipants = activities.reduce((sum, a) => sum + (a.participantCount || 0), 0);
+  const refs = (content.referencesText || '').trim();
+  const hasRefs = refs.length > 0;
+  const toc = buildDepartmentToc(content, hasRefs);
+  const rangeLabel =
+    report.dateFrom && report.dateTo && report.dateFrom !== report.dateTo
+      ? `${report.dateFrom} to ${report.dateTo}`
+      : report.dateFrom || content.academicYear;
 
-  const cellBorder = { style: BorderStyle.SINGLE, size: 4, color: 'D6CEBE' };
-  const borders = {
-    top: cellBorder,
-    bottom: cellBorder,
-    left: cellBorder,
-    right: cellBorder,
+  const vtuLogo = resolveLocalImageBuffer('/src/assets/images/vtu_logo.png');
+  const bldeaLogo = resolveLocalImageBuffer('/src/assets/images/bldea_logo.png');
+
+  const cellBorder = { style: BorderStyle.SINGLE, size: 6, color: '777777' };
+  const borders = { top: cellBorder, bottom: cellBorder, left: cellBorder, right: cellBorder };
+  const noBorder = { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' };
+  const noBorders = {
+    top: noBorder,
+    bottom: noBorder,
+    left: noBorder,
+    right: noBorder,
+    insideHorizontal: noBorder,
+    insideVertical: noBorder,
   };
 
-  const summaryRows: TableRow[] = [
+  const coverMetaRows = [
+    ['PREPARED BY', `: ${content.preparedBy}`],
+    ['COORDINATOR', `: ${coordName}`],
+    ['ACADEMIC YEAR', `: ${content.academicYear}`],
+  ].map(
+    ([label, val]) =>
+      new TableRow({
+        children: [
+          new TableCell({
+            borders: noBorders,
+            children: [new Paragraph({ children: [new TextRun({ text: label, font: 'Times New Roman', size: 22 })] })],
+          }),
+          new TableCell({
+            borders: noBorders,
+            children: [new Paragraph({ children: [new TextRun({ text: val, font: 'Times New Roman', size: 22 })] })],
+          }),
+        ],
+      })
+  );
+
+  const tocRows = [
     new TableRow({
       tableHeader: true,
-      children: ['#', 'Date', 'Activity Title', 'Type', 'Coordinator', 'Participants'].map(
-        (headerText) =>
+      children: ['Sl. No.', 'Contents', 'Page No.'].map(
+        (h) =>
           new TableCell({
             borders,
-            shading: { fill: '1E3A8A' },
-            children: [
-              new Paragraph({
-                children: [
-                  new TextRun({ text: headerText, bold: true, color: 'FFFFFF', size: 18, font: 'Calibri' }),
-                ],
-              }),
-            ],
+            shading: { fill: 'EAEAEA' },
+            children: [new Paragraph({ children: [new TextRun({ text: h, bold: true, font: 'Times New Roman', size: 22 })] })],
           })
       ),
     }),
-    ...content.activities.map(
-      (act, idx) =>
+    ...toc.rows.map(
+      (r) =>
         new TableRow({
-          children: [
-            String(idx + 1),
-            act.date,
-            act.title,
-            labelForType(act.type),
-            act.coordinator,
-            String(act.participantCount),
-          ].map(
-            (val) =>
+          children: [r.sl, r.title, String(r.page)].map(
+            (v) =>
               new TableCell({
                 borders,
-                shading: idx % 2 === 1 ? { fill: 'F8F6F1' } : undefined,
-                children: [
-                  new Paragraph({
-                    children: [new TextRun({ text: val, size: 18, font: 'Calibri', color: '1C1917' })],
-                  }),
-                ],
+                children: [new Paragraph({ children: [new TextRun({ text: v, font: 'Times New Roman', size: 21 })] })],
               })
           ),
         })
     ),
   ];
 
+  const summaryRows = [
+    new TableRow({
+      tableHeader: true,
+      children: ['#', 'Date', 'Activity Title', 'Type', 'Coordinator', 'Count'].map(
+        (h) =>
+          new TableCell({
+            borders,
+            shading: { fill: 'EAEAEA' },
+            children: [new Paragraph({ children: [new TextRun({ text: h, bold: true, font: 'Times New Roman', size: 19 })] })],
+          })
+      ),
+    }),
+    ...activities.map(
+      (a, idx) =>
+        new TableRow({
+          children: [
+            String(idx + 1),
+            a.date,
+            a.title,
+            labelForType(a.type),
+            a.coordinator,
+            String(a.participantCount),
+          ].map(
+            (v) =>
+              new TableCell({
+                borders,
+                children: [new Paragraph({ children: [new TextRun({ text: v, font: 'Times New Roman', size: 19 })] })],
+              })
+          ),
+        })
+    ),
+    new TableRow({
+      children: ['', '', 'Total Recorded Participants', '', '', String(totalParticipants)].map(
+        (v) =>
+          new TableCell({
+            borders,
+            children: [new Paragraph({ children: [new TextRun({ text: v, bold: true, font: 'Times New Roman', size: 19 })] })],
+          })
+      ),
+    }),
+  ];
+
   const signatureTable = new Table({
     width: { size: 100, type: WidthType.PERCENTAGE },
-    borders: {
-      top: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
-      bottom: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
-      left: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
-      right: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
-      insideHorizontal: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
-      insideVertical: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
-    },
+    borders: noBorders,
     rows: [
       new TableRow({
         children: [
           new TableCell({
+            borders: noBorders,
             children: [
-              new Paragraph({ text: '' }),
-              new Paragraph({ text: '_________________________', alignment: AlignmentType.CENTER }),
               new Paragraph({
-                alignment: AlignmentType.CENTER,
-                children: [new TextRun({ text: content.coordinatorSignatoryName, bold: true, font: 'Calibri', size: 22 })],
+                children: [
+                  new TextRun({
+                    text: `${content.coordinatorSignatoryTitle || 'Faculty Coordinator'}: __________`,
+                    font: 'Times New Roman',
+                    size: 22,
+                  }),
+                ],
               }),
-              new Paragraph({
-                alignment: AlignmentType.CENTER,
-                children: [new TextRun({ text: content.coordinatorSignatoryTitle, color: '57534E', font: 'Calibri', size: 18 })],
-              }),
+              new Paragraph({ children: [new TextRun({ text: coordName, font: 'Times New Roman', size: 22 })] }),
             ],
           }),
           new TableCell({
+            borders: noBorders,
             children: [
-              new Paragraph({ text: '' }),
-              new Paragraph({ text: '_________________________', alignment: AlignmentType.CENTER }),
               new Paragraph({
-                alignment: AlignmentType.CENTER,
-                children: [new TextRun({ text: content.hodSignatoryName, bold: true, font: 'Calibri', size: 22 })],
+                children: [new TextRun({ text: 'Head of Department: __________', font: 'Times New Roman', size: 22 })],
               }),
-              new Paragraph({
-                alignment: AlignmentType.CENTER,
-                children: [new TextRun({ text: content.hodSignatoryTitle, color: '57534E', font: 'Calibri', size: 18 })],
-              }),
+              new Paragraph({ children: [new TextRun({ text: hodName, font: 'Times New Roman', size: 22 })] }),
             ],
           }),
         ],
@@ -543,185 +723,266 @@ export async function generateReportDocxBuffer(report: ExportableReport): Promis
   });
 
   const children: Array<Paragraph | Table> = [
-    // Cover Page
-    new Paragraph({ text: '', spacing: { before: 1200 } }),
+    // Page 1: Cover
     new Paragraph({
       alignment: AlignmentType.CENTER,
+      children: [new TextRun({ text: VTU_LINE_1, font: 'Times New Roman', size: 24 })],
+    }),
+    new Paragraph({
+      alignment: AlignmentType.CENTER,
+      spacing: { after: 240 },
+      children: [new TextRun({ text: VTU_LINE_2, font: 'Times New Roman', size: 24 })],
+    }),
+    ...(vtuLogo
+      ? [
+          new Paragraph({
+            alignment: AlignmentType.CENTER,
+            spacing: { after: 260 },
+            children: [new ImageRun({ data: vtuLogo.buffer, transformation: { width: 92, height: 94 }, type: vtuLogo.ext })],
+          }),
+        ]
+      : []),
+    new Paragraph({
+      alignment: AlignmentType.CENTER,
+      spacing: { after: 100 },
+      children: [new TextRun({ text: 'DEPARTMENT ACTIVITY REPORT', font: 'Times New Roman', size: 24 })],
+    }),
+    ...(content.reportSubtitle
+      ? [
+          new Paragraph({
+            alignment: AlignmentType.CENTER,
+            spacing: { after: 260 },
+            children: [new TextRun({ text: content.reportSubtitle, font: 'Times New Roman', size: 22 })],
+          }),
+        ]
+      : []),
+    new Paragraph({
+      alignment: AlignmentType.CENTER,
+      spacing: { before: 120, after: 200 },
+      children: [new TextRun({ text: content.reportTitle, bold: true, font: 'Times New Roman', size: 32 })],
+    }),
+    new Paragraph({
+      alignment: AlignmentType.CENTER,
+      spacing: { after: 80 },
       children: [
         new TextRun({
-          text: content.collegeName.toUpperCase(),
-          bold: true,
-          color: '1E3A8A',
-          size: 28,
-          font: 'Georgia',
+          text: `Reporting Period: ${rangeLabel}  ·  ${activities.length} ${activities.length === 1 ? 'Activity' : 'Activities'}  ·  ${totalParticipants} Participants`,
+          font: 'Times New Roman',
+          size: 21,
         }),
       ],
     }),
     new Paragraph({
       alignment: AlignmentType.CENTER,
-      spacing: { before: 160, after: 800 },
-      children: [
-        new TextRun({ text: content.departmentName, color: '57534E', size: 24, font: 'Calibri' }),
-      ],
-    }),
-    new Paragraph({
-      alignment: AlignmentType.CENTER,
-      spacing: { before: 400, after: 280 },
-      children: [
-        new TextRun({ text: content.reportTitle, bold: true, color: '1C1917', size: 46, font: 'Georgia' }),
-      ],
-    }),
-    new Paragraph({
-      alignment: AlignmentType.CENTER,
-      spacing: { after: 120 },
-      children: [
-        new TextRun({ text: `Academic Year: ${content.academicYear}`, size: 24, font: 'Calibri', color: '57534E' }),
-      ],
-    }),
-    new Paragraph({
-      alignment: AlignmentType.CENTER,
-      spacing: { after: 120 },
+      spacing: { after: 360 },
       children: [
         new TextRun({
-          text: `Ref: ${report.reportCode}  |  Version ${report.currentVersion} (${report.status})`,
+          text: `Ref: ${report.reportCode}  ·  Version ${report.currentVersion} (${report.status})`,
+          font: 'Times New Roman',
           size: 20,
-          font: 'Calibri',
-          color: '78716C',
         }),
       ],
     }),
+    new Table({ width: { size: 78, type: WidthType.PERCENTAGE }, borders: noBorders, rows: coverMetaRows }),
+    ...(bldeaLogo
+      ? [
+          new Paragraph({
+            alignment: AlignmentType.CENTER,
+            spacing: { before: 340, after: 220 },
+            children: [new ImageRun({ data: bldeaLogo.buffer, transformation: { width: 96, height: 96 }, type: bldeaLogo.ext })],
+          }),
+        ]
+      : []),
     new Paragraph({
       alignment: AlignmentType.CENTER,
-      spacing: { before: 1000, after: 80 },
-      children: [new TextRun({ text: 'SUBMITTED BY', bold: true, color: '1E3A8A', size: 20, font: 'Calibri' })],
+      children: [new TextRun({ text: deptUpper, font: 'Times New Roman', size: 22 })],
     }),
     new Paragraph({
       alignment: AlignmentType.CENTER,
-      children: [new TextRun({ text: content.preparedBy, size: 26, font: 'Georgia', color: '1C1917' })],
+      spacing: { before: 60, after: 80 },
+      children: [new TextRun({ text: collegeFull, font: 'Times New Roman', size: 21 })],
+    }),
+    new Paragraph({
+      alignment: AlignmentType.CENTER,
+      children: [new TextRun({ text: content.academicYear, font: 'Times New Roman', size: 22 })],
     }),
     new Paragraph({ children: [new PageBreak()] }),
 
-    // Certificate Page
+    // Page 2: Certificate
     new Paragraph({
-      heading: HeadingLevel.HEADING_1,
+      alignment: AlignmentType.CENTER,
+      spacing: { before: 200, after: 280 },
+      children: [new TextRun({ text: collegeShort, bold: true, color: 'B91C1C', font: 'Times New Roman', size: 26 })],
+    }),
+    ...(bldeaLogo
+      ? [
+          new Paragraph({
+            alignment: AlignmentType.CENTER,
+            spacing: { after: 280 },
+            children: [new ImageRun({ data: bldeaLogo.buffer, transformation: { width: 108, height: 108 }, type: bldeaLogo.ext })],
+          }),
+        ]
+      : []),
+    new Paragraph({
       alignment: AlignmentType.CENTER,
       spacing: { after: 400 },
-      children: [new TextRun({ text: 'CERTIFICATE', bold: true, color: '1E3A8A', size: 36, font: 'Georgia' })],
+      children: [new TextRun({ text: deptUpper, color: 'B91C1C', font: 'Times New Roman', size: 23 })],
+    }),
+    new Paragraph({
+      alignment: AlignmentType.CENTER,
+      spacing: { after: 400 },
+      children: [new TextRun({ text: 'CERTIFICATE', bold: true, color: '0F9D58', font: 'Times New Roman', size: 28 })],
     }),
     new Paragraph({
       alignment: AlignmentType.JUSTIFIED,
-      spacing: { line: 380, after: 800 },
-      children: [new TextRun({ text: content.certificateText, size: 24, font: 'Georgia', color: '1C1917' })],
+      spacing: { line: 380, after: 1100 },
+      children: [new TextRun({ text: content.certificateText, font: 'Times New Roman', size: 24 })],
     }),
     signatureTable,
     new Paragraph({ children: [new PageBreak()] }),
 
-    // Table of Contents
+    // Page 3: Acknowledgement
     new Paragraph({
-      heading: HeadingLevel.HEADING_1,
-      spacing: { after: 280 },
-      children: [new TextRun({ text: 'Table of Contents', bold: true, color: '1E3A8A', size: 32, font: 'Georgia' })],
+      alignment: AlignmentType.CENTER,
+      spacing: { before: 120, after: 360 },
+      children: [new TextRun({ text: 'ACKNOWLEDGEMENT', bold: true, color: '0F9D58', font: 'Times New Roman', size: 28 })],
     }),
-    ...tocEntries.map(
-      (entry) =>
-        new Paragraph({
-          spacing: { after: 120 },
-          children: [
-            new TextRun({ text: `${entry.title}  `, size: 22, font: 'Calibri', color: '1C1917' }),
-            new TextRun({ text: `— Page ${entry.page}`, size: 20, font: 'Calibri', color: '78716C' }),
-          ],
-        })
-    ),
+    ...(content.acknowledgementText?.trim() ||
+      `We sincerely thank the faculty coordinators, ${hodName}, Principal ${principalName}, and ${collegeShort}.`)
+      .split(/\n{2,}/)
+      .map(
+        (para) =>
+          new Paragraph({
+            alignment: AlignmentType.JUSTIFIED,
+            spacing: { line: 360, after: 220 },
+            children: [new TextRun({ text: para.trim(), font: 'Times New Roman', size: 23 })],
+          })
+      ),
+    new Paragraph({
+      alignment: AlignmentType.RIGHT,
+      spacing: { before: 900 },
+      children: [new TextRun({ text: content.preparedBy, font: 'Times New Roman', size: 22 })],
+    }),
+    new Paragraph({
+      alignment: AlignmentType.RIGHT,
+      children: [new TextRun({ text: deptUpper, font: 'Times New Roman', size: 21 })],
+    }),
     new Paragraph({ children: [new PageBreak()] }),
 
-    // Summary Table
+    // Page 4: Index
     new Paragraph({
-      heading: HeadingLevel.HEADING_1,
+      alignment: AlignmentType.CENTER,
+      spacing: { after: 80 },
+      children: [new TextRun({ text: 'DEPARTMENT ACTIVITY REPORT', bold: true, font: 'Times New Roman', size: 28 })],
+    }),
+    new Paragraph({
+      alignment: AlignmentType.CENTER,
+      spacing: { after: 320 },
+      children: [new TextRun({ text: content.reportTitle, bold: true, color: '1E3A8A', font: 'Times New Roman', size: 22 })],
+    }),
+    new Paragraph({
+      spacing: { after: 180 },
+      children: [new TextRun({ text: 'INDEX (TABLE OF CONTENTS)', bold: true, font: 'Times New Roman', size: 24 })],
+    }),
+    new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, rows: tocRows }),
+    new Paragraph({ children: [new PageBreak()] }),
+
+    // Page 5: Abstract & Summary Table
+    new Paragraph({
       spacing: { after: 140 },
-      children: [new TextRun({ text: 'Summary of Activities', bold: true, color: '1E3A8A', size: 32, font: 'Georgia' })],
+      children: [new TextRun({ text: '1. Abstract', bold: true, font: 'Times New Roman', size: 26 })],
     }),
     new Paragraph({
-      spacing: { after: 240 },
-      children: [
-        new TextRun({
-          text: `Total Events: ${content.activities.length}  |  Total Participants: ${totalParticipants}`,
-          size: 20,
-          color: '57534E',
-          font: 'Calibri',
-        }),
-      ],
+      alignment: AlignmentType.JUSTIFIED,
+      spacing: { line: 330, after: 280 },
+      children: [new TextRun({ text: content.abstractText?.trim() || '', font: 'Times New Roman', size: 22 })],
     }),
-    new Table({
-      width: { size: 100, type: WidthType.PERCENTAGE },
-      rows: summaryRows,
+    new Paragraph({
+      spacing: { after: 140 },
+      children: [new TextRun({ text: '2. Summary of Activities', bold: true, font: 'Times New Roman', size: 26 })],
     }),
+    new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, rows: summaryRows }),
   ];
 
-  // Activity-wise pages
-  content.activities.forEach((act, idx) => {
-    children.push(new Paragraph({ children: [new PageBreak()] }));
+  // Pages 6+: Activity-wise Details & Photos
+  activities.forEach((act, idx) => {
+    const metaRows = [
+      ['Date', act.date],
+      ['Venue', act.venue],
+      ['Faculty Coordinator', act.coordinator],
+      ['Resource Person', act.resourcePerson],
+      ['Participants', String(act.participantCount)],
+    ].map(
+      ([k, v]) =>
+        new TableRow({
+          children: [
+            new TableCell({
+              borders,
+              width: { size: 32, type: WidthType.PERCENTAGE },
+              children: [new Paragraph({ children: [new TextRun({ text: k, bold: true, font: 'Times New Roman', size: 20 })] })],
+            }),
+            new TableCell({
+              borders,
+              width: { size: 68, type: WidthType.PERCENTAGE },
+              children: [new Paragraph({ children: [new TextRun({ text: v, font: 'Times New Roman', size: 20 })] })],
+            }),
+          ],
+        })
+    );
+
     children.push(
+      new Paragraph({ children: [new PageBreak()] }),
+      new Paragraph({
+        spacing: { after: 60 },
+        children: [new TextRun({ text: `3.${idx + 1} ${act.title}`, bold: true, font: 'Times New Roman', size: 26 })],
+      }),
+      new Paragraph({
+        spacing: { after: 180 },
+        children: [
+          new TextRun({
+            text: `${labelForType(act.type)}  ·  Ref: ${act.accessionNo}`,
+            italics: true,
+            color: '1E3A8A',
+            font: 'Times New Roman',
+            size: 20,
+          }),
+        ],
+      }),
+      new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, rows: metaRows }),
+      new Paragraph({
+        spacing: { before: 200, after: 80 },
+        children: [new TextRun({ text: 'Objectives', bold: true, font: 'Times New Roman', size: 22 })],
+      }),
+      new Paragraph({
+        alignment: AlignmentType.JUSTIFIED,
+        spacing: { line: 310, after: 160 },
+        children: [new TextRun({ text: act.objectives || '', font: 'Times New Roman', size: 21 })],
+      }),
       new Paragraph({
         spacing: { after: 80 },
-        children: [
-          new TextRun({
-            text: `ACTIVITY ${idx + 1} · ${labelForType(act.type)} · ${act.accessionNo}`,
-            size: 18,
-            color: '1E3A8A',
-            bold: true,
-            font: 'Calibri',
-          }),
-        ],
-      })
-    );
-    children.push(
+        children: [new TextRun({ text: 'Detailed Description', bold: true, font: 'Times New Roman', size: 22 })],
+      }),
       new Paragraph({
-        heading: HeadingLevel.HEADING_1,
-        spacing: { after: 180 },
-        children: [new TextRun({ text: act.title, bold: true, size: 30, font: 'Georgia', color: '1C1917' })],
-      })
-    );
-    children.push(
+        alignment: AlignmentType.JUSTIFIED,
+        spacing: { line: 310, after: 160 },
+        children: [new TextRun({ text: act.description || '', font: 'Times New Roman', size: 21 })],
+      }),
       new Paragraph({
-        spacing: { after: 200 },
-        children: [
-          new TextRun({
-            text: `Date: ${act.date}  |  Venue: ${act.venue}  |  Participants: ${act.participantCount}  |  Coordinator: ${act.coordinator}  |  Resource Person: ${act.resourcePerson}`,
-            size: 19,
-            color: '57534E',
-            font: 'Calibri',
-          }),
-        ],
+        spacing: { after: 80 },
+        children: [new TextRun({ text: 'Outcomes', bold: true, font: 'Times New Roman', size: 22 })],
+      }),
+      new Paragraph({
+        alignment: AlignmentType.JUSTIFIED,
+        spacing: { line: 310, after: 180 },
+        children: [new TextRun({ text: act.outcomes || '', font: 'Times New Roman', size: 21 })],
       })
     );
 
-    const pushSub = (heading: string, body: string) => {
+    if (act.photos && act.photos.length > 0) {
       children.push(
         new Paragraph({
-          heading: HeadingLevel.HEADING_2,
-          spacing: { before: 160, after: 80 },
-          children: [new TextRun({ text: heading, bold: true, size: 24, color: '1E3A8A', font: 'Georgia' })],
-        })
-      );
-      children.push(
-        new Paragraph({
-          alignment: AlignmentType.JUSTIFIED,
-          spacing: { after: 140, line: 300 },
-          children: [new TextRun({ text: body, size: 21, font: 'Calibri', color: '1C1917' })],
-        })
-      );
-    };
-
-    pushSub('Objectives', act.objectives);
-    pushSub('Detailed Description', act.description);
-    pushSub('Outcomes', act.outcomes);
-
-    if (act.photos.length > 0) {
-      children.push(
-        new Paragraph({
-          heading: HeadingLevel.HEADING_2,
-          spacing: { before: 160, after: 100 },
-          children: [new TextRun({ text: 'Photographic Evidence', bold: true, size: 24, color: '1E3A8A', font: 'Georgia' })],
+          spacing: { after: 100 },
+          children: [new TextRun({ text: 'Photographic Evidence', bold: true, font: 'Times New Roman', size: 22 })],
         })
       );
       act.photos.forEach((ph, pIdx) => {
@@ -729,27 +990,24 @@ export async function generateReportDocxBuffer(report: ExportableReport): Promis
         if (imgData) {
           children.push(
             new Paragraph({
-              spacing: { after: 60 },
+              alignment: AlignmentType.CENTER,
+              spacing: { after: 80 },
               children: [
-                new ImageRun({
-                  data: imgData.buffer,
-                  transformation: { width: 420, height: 280 },
-                  type: imgData.ext,
-                }),
+                new ImageRun({ data: imgData.buffer, transformation: { width: 390, height: 240 }, type: imgData.ext }),
               ],
             })
           );
         }
         children.push(
           new Paragraph({
-            spacing: { after: 160 },
+            alignment: AlignmentType.CENTER,
+            spacing: { after: 180 },
             children: [
               new TextRun({
-                text: `Fig. ${idx + 1}.${pIdx + 1} — ${ph.caption || ph.fileName}`,
+                text: `Figure 3.${idx + 1}.${pIdx + 1}: ${ph.caption || ph.fileName}`,
                 italics: true,
-                size: 18,
-                color: '57534E',
-                font: 'Georgia',
+                font: 'Times New Roman',
+                size: 19,
               }),
             ],
           })
@@ -758,78 +1016,68 @@ export async function generateReportDocxBuffer(report: ExportableReport): Promis
     }
   });
 
-  // Final Page: Outcomes, Conclusion, Signatures
-  children.push(new Paragraph({ children: [new PageBreak()] }));
+  // Final Page: Outcomes, Conclusion, References, Signatures
   children.push(
+    new Paragraph({ children: [new PageBreak()] }),
     new Paragraph({
-      heading: HeadingLevel.HEADING_1,
       spacing: { after: 140 },
-      children: [new TextRun({ text: 'Consolidated Outcomes', bold: true, size: 32, color: '1E3A8A', font: 'Georgia' })],
-    })
-  );
-  children.push(
+      children: [new TextRun({ text: `${toc.outSl}. Consolidated Outcomes`, bold: true, font: 'Times New Roman', size: 26 })],
+    }),
     new Paragraph({
       alignment: AlignmentType.JUSTIFIED,
-      spacing: { after: 320, line: 320 },
-      children: [new TextRun({ text: content.overallOutcomes, size: 22, font: 'Calibri', color: '1C1917' })],
-    })
-  );
-  children.push(
+      spacing: { line: 330, after: 280 },
+      children: [new TextRun({ text: content.overallOutcomes || '', font: 'Times New Roman', size: 22 })],
+    }),
     new Paragraph({
-      heading: HeadingLevel.HEADING_1,
       spacing: { after: 140 },
-      children: [new TextRun({ text: 'Conclusion', bold: true, size: 32, color: '1E3A8A', font: 'Georgia' })],
-    })
-  );
-  children.push(
+      children: [new TextRun({ text: `${toc.conSl}. Conclusion`, bold: true, font: 'Times New Roman', size: 26 })],
+    }),
     new Paragraph({
       alignment: AlignmentType.JUSTIFIED,
-      spacing: { after: 720, line: 320 },
-      children: [new TextRun({ text: content.conclusion, size: 22, font: 'Calibri', color: '1C1917' })],
+      spacing: { line: 330, after: 360 },
+      children: [new TextRun({ text: content.conclusion || '', font: 'Times New Roman', size: 22 })],
     })
   );
-  children.push(signatureTable);
+  if (hasRefs) {
+    children.push(
+      new Paragraph({
+        spacing: { after: 120 },
+        children: [new TextRun({ text: `${toc.refSl}. References`, bold: true, font: 'Times New Roman', size: 26 })],
+      }),
+      new Paragraph({
+        spacing: { line: 320, after: 420 },
+        children: [new TextRun({ text: refs, font: 'Times New Roman', size: 21 })],
+      })
+    );
+  }
+  children.push(new Paragraph({ spacing: { before: 420 } }), signatureTable);
 
+  const pageBorder = { style: BorderStyle.SINGLE, size: 8, color: '555555', space: 18 };
   const doc = new Document({
     sections: [
       {
         properties: {
           page: {
-            margin: { top: 1080, bottom: 1080, left: 1080, right: 1080 },
+            margin: { top: 960, bottom: 960, left: 960, right: 960 },
+            borders: {
+              pageBorders: {
+                display: 'allPages',
+                offsetFrom: 'page',
+                zOrder: 'front',
+              },
+              pageBorderTop: pageBorder,
+              pageBorderBottom: pageBorder,
+              pageBorderLeft: pageBorder,
+              pageBorderRight: pageBorder,
+            },
           },
-        },
-        headers: {
-          default: new Header({
-            children: [
-              new Paragraph({
-                children: [
-                  new TextRun({
-                    text: `${content.departmentName}  ·  ${content.academicYear}`,
-                    size: 16,
-                    color: '78716C',
-                    font: 'Calibri',
-                  }),
-                ],
-              }),
-            ],
-          }),
         },
         footers: {
           default: new Footer({
             children: [
               new Paragraph({
-                alignment: AlignmentType.RIGHT,
-                children: [
-                  new TextRun({
-                    text: `Ref: ${report.reportCode} (v${report.currentVersion})   |   Page `,
-                    size: 16,
-                    color: '78716C',
-                    font: 'Calibri',
-                  }),
-                  new TextRun({ children: [PageNumber.CURRENT], size: 16, color: '78716C', font: 'Calibri' }),
-                  new TextRun({ text: ' of ', size: 16, color: '78716C', font: 'Calibri' }),
-                  new TextRun({ children: [PageNumber.TOTAL_PAGES], size: 16, color: '78716C', font: 'Calibri' }),
-                ],
+                alignment: AlignmentType.CENTER,
+                children: [new TextRun({ children: [PageNumber.CURRENT], font: 'Times New Roman', size: 21 })],
               }),
             ],
           }),

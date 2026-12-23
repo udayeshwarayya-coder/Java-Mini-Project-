@@ -150,6 +150,17 @@ interface StoredReportVersion {
   content: ExportReportContent;
 }
 
+const VTU_UNIVERSITY_FULL =
+  'VISVESVARAYA TECHNOLOGICAL UNIVERSITY, JNANA SANGAMA, BELAGAVI, KARNATAKA';
+const COLLEGE_NAME_FULL =
+  'B.L.D.E. Association’s VACHANA PITAMAHA DR. P. G. HALAKATTI COLLEGE OF ENGINEERING AND TECHNOLOGY, VIJAYAPURA – 586103';
+const COLLEGE_NAME_SHORT =
+  'BLDEA’s V. P. Dr. P. G. Halakatti College of Engineering and Technology, Vijayapura';
+const PRINCIPAL_NAME = 'Dr. Manjunath P.';
+const DEFAULT_DEPARTMENT_NAME = 'DEPARTMENT OF CSE (AI & ML)';
+const DEFAULT_HOD_NAME = 'Dr. Sumangala Biradar';
+const DEFAULT_ACADEMIC_YEAR = '2026 – 2027';
+
 interface StoredReport {
   id: string;
   reportCode: string;
@@ -194,203 +205,101 @@ function mapActivityToEntry(a: ActivityRecord): ExportActivityEntry {
   };
 }
 
+function typeLabel(raw: string): string {
+  const map: Record<string, string> = {
+    WORKSHOP: 'Workshop',
+    SEMINAR: 'Seminar',
+    FDP: 'FDP',
+    HACKATHON: 'Hackathon',
+    INDUSTRIAL_VISIT: 'Industrial Visit',
+  };
+  return map[raw] ?? raw;
+}
+
 function buildDefaultContent(
-  entries: ExportActivityEntry[],
+  selectedActivities: ExportActivityEntry[],
   opts: {
     reportTitle: string;
-    collegeName: string;
+    reportSubtitle?: string;
     departmentName: string;
     academicYear: string;
     preparedBy: string;
+    dateFrom?: string | null;
+    dateTo?: string | null;
     coordinatorSignatoryName?: string;
     hodSignatoryName?: string;
   }
 ): ExportReportContent {
-  const totalParticipants = entries.reduce((sum, item) => sum + item.participantCount, 0);
-  const firstDate = entries.length > 0 ? entries[0].date : '';
-  const lastDate = entries.length > 0 ? entries[entries.length - 1].date : '';
-  const periodPhrase =
-    entries.length === 1
-      ? `conducted on ${firstDate}`
-      : `conducted between ${firstDate} and ${lastDate}`;
+  const dept = opts.departmentName.trim() || DEFAULT_DEPARTMENT_NAME;
+  const hod = opts.hodSignatoryName?.trim() || DEFAULT_HOD_NAME;
+  const academicYear = opts.academicYear.trim() || DEFAULT_ACADEMIC_YEAR;
+  const primaryCoordinator =
+    opts.coordinatorSignatoryName?.trim() || selectedActivities[0]?.coordinator || 'Faculty Coordinator';
+  const preparedBy = opts.preparedBy.trim() || primaryCoordinator;
+  const totalParticipants = selectedActivities.reduce((sum, a) => sum + a.participantCount, 0);
+  const count = selectedActivities.length;
+  const rangeLabel =
+    opts.dateFrom && opts.dateTo && opts.dateFrom !== opts.dateTo
+      ? `${opts.dateFrom} to ${opts.dateTo}`
+      : selectedActivities[0]?.date || academicYear;
+  const subtitle =
+    opts.reportSubtitle?.trim() ||
+    (count === 1
+      ? `${typeLabel(selectedActivities[0].type)} · ${selectedActivities[0].date}`
+      : `${count} Documented Activities · ${rangeLabel}`);
 
-  const certificateText = `This is to certify that the Department Activity Report titled "${opts.reportTitle}" compiles ${entries.length} documented academic ${entries.length === 1 ? 'activity' : 'activities'} ${periodPhrase} under the ${opts.departmentName}, ${opts.collegeName}, for the Academic Year ${opts.academicYear}, involving a total of ${totalParticipants} recorded participants.`;
+  const certificateText = `This is to certify that the Department Activity Report entitled "${opts.reportTitle}" compiles ${count} documented academic ${count === 1 ? 'activity' : 'activities'} conducted by the ${dept}, ${COLLEGE_NAME_SHORT}, during the academic year ${academicYear} (${rangeLabel}), with a total recorded participation of ${totalParticipants} participants. The report presents the abstract, summary of activities, detailed proceedings, photographic evidence, outcomes, and conclusion as per the guidelines prescribed by the department.`;
 
-  const outcomeLines = entries.map((e, i) => `${i + 1}. ${e.title}: ${e.outcomes}`).join('\n');
-  const conclusion = `Across ${entries.length} documented ${entries.length === 1 ? 'event' : 'events'} in this reporting period (${opts.academicYear}), ${totalParticipants} participants engaged in hands-on workshops, seminars, faculty sessions, hackathons, and industrial exposure as recorded in the department register.`;
+  const acknowledgementText = [
+    `We express our sincere gratitude to the faculty coordinators and resource persons for their dedication, guidance, and contributions in organizing the ${count === 1 ? 'activity' : 'activities'} documented in this report.`,
+    `We are thankful to the Head of the Department, ${hod}, for continuous support and for encouraging the ${dept} to conduct practical academic and technical programs.`,
+    `We express our deep sense of gratitude to our respected Principal, ${PRINCIPAL_NAME}, for kind support, inspiration, and for providing an excellent academic environment at the college.`,
+    `We also thank the management of ${COLLEGE_NAME_FULL}, for providing the facilities and a supportive environment for learning, and we are grateful to all teaching and non-teaching staff of the department for their assistance in preparing this report.`,
+  ].join('\n\n');
+
+  const abstractText =
+    count === 1
+      ? `This Department Activity Report documents the ${typeLabel(selectedActivities[0].type)} titled "${selectedActivities[0].title}", conducted on ${selectedActivities[0].date} at ${selectedActivities[0].venue} with ${selectedActivities[0].participantCount} recorded participants. Coordinated by ${selectedActivities[0].coordinator} with resource person ${selectedActivities[0].resourcePerson}, the report summarizes the objectives, proceedings, photographic evidence, and outcomes.`
+      : `This Department Activity Report compiles ${count} academic and technical activities conducted by the ${dept} between ${rangeLabel} during Academic Year ${academicYear}, engaging a total of ${totalParticipants} recorded participants. Each activity entry documents its date, venue, coordinator, resource person, objectives, description, photographic evidence, and outcomes.`;
+
+  const overallOutcomes =
+    count === 1
+      ? selectedActivities[0].outcomes
+      : selectedActivities
+          .map((a, idx) => `${idx + 1}. ${a.title}: ${a.outcomes}`)
+          .join('\n\n');
+
+  const conclusion = `Across ${count} documented ${count === 1 ? 'activity' : 'activities'} conducted during Academic Year ${academicYear} (${rangeLabel}), the ${dept} recorded ${totalParticipants} participants across technical and academic programs. All planned objectives and documented outcomes are preserved in this report.`;
 
   return {
     reportTitle: opts.reportTitle,
-    collegeName: opts.collegeName,
-    departmentName: opts.departmentName,
-    academicYear: opts.academicYear,
-    preparedBy: opts.preparedBy,
+    reportSubtitle: subtitle,
+    universityName: VTU_UNIVERSITY_FULL,
+    collegeName: COLLEGE_NAME_FULL,
+    collegeShortName: COLLEGE_NAME_SHORT,
+    principalName: PRINCIPAL_NAME,
+    departmentName: dept,
+    academicYear,
+    preparedBy,
+    usn: '',
     certificateText,
-    overallOutcomes: outcomeLines,
+    acknowledgementText,
+    abstractText,
+    overallOutcomes,
     conclusion,
-    coordinatorSignatoryName:
-      opts.coordinatorSignatoryName?.trim() || entries[0]?.coordinator || 'Faculty Coordinator',
+    referencesText: '',
+    coordinatorSignatoryName: primaryCoordinator,
     coordinatorSignatoryTitle: 'Faculty Coordinator',
-    hodSignatoryName: opts.hodSignatoryName?.trim() || 'Head of Department',
-    hodSignatoryTitle: `HOD, ${opts.departmentName}`,
-    activities: entries,
+    hodSignatoryName: hod,
+    hodSignatoryTitle: 'Head of Department',
+    activities: selectedActivities,
   };
 }
 
-// ── Initial rich VTU CSE sample records (preview workspace) ──
-let nextSequence = 6;
-const activities: ActivityRecord[] = [
-  {
-    id: 'act-1',
-    accessionNo: 'VTU-CSE-2026-001',
-    title: 'Full-Stack Java & Spring Boot 3 Cloud Architecture Workshop',
-    type: 'WORKSHOP',
-    date: '2026-10-14',
-    venue: 'CSE Systems Lab 3, Block B',
-    coordinator: 'Prof. Ramesh Kulkarni',
-    resourcePerson: 'Ananya Deshmukh, Staff Backend Engineer',
-    participantCount: 68,
-    objectives:
-      'Equip 5th semester students with practical experience building layered Spring Boot 3 applications, connecting Spring Data JPA to PostgreSQL, and implementing clean Bean Validation rules.',
-    description:
-      'The two-day hands-on workshop guided students from Maven project bootstrapping through Model, Repository, Service, and Controller separation. Participants built a live CRUD portal, enforced server-side validation, and uploaded report photographs directly to object storage without storing binaries on local disk.',
-    outcomes:
-      'Every participating team deployed a working layered Spring Boot prototype with parameterized JPA search queries and submitted documentation ready for mini-project evaluation.',
-    photos: [
-      {
-        id: 'ph-1',
-        fileName: 'spring-boot-workshop-lab.jpg',
-        contentType: 'image/jpeg',
-        sizeBytes: 412800,
-        url: '/src/assets/images/activity_workshop_1797997450360.jpg',
-        storagePath: 'activities/1/spring-boot-workshop-lab.jpg',
-        caption: 'Students collaborating during the hands-on layered architecture lab session.',
-      },
-    ],
-    createdAt: '2026-10-14T10:30:00.000Z',
-    updatedAt: '2026-10-14T10:30:00.000Z',
-  },
-  {
-    id: 'act-2',
-    accessionNo: 'VTU-CSE-2026-002',
-    title: 'Securing Modern Web Services: Zero-Trust APIs & OAuth Patterns',
-    type: 'SEMINAR',
-    date: '2026-09-28',
-    venue: 'Sir M. Visvesvaraya Auditorium',
-    coordinator: 'Dr. Kavitha Nair',
-    resourcePerson: 'Rajiv Menon, Principal Security Architect',
-    participantCount: 185,
-    objectives:
-      'Introduce undergraduate students to practical application security, password hashing with BCrypt, CSRF protection in server-rendered apps, and environment-based secret management.',
-    description:
-      'Through live threat-modeling walkthroughs, the speaker dissected common misconfigurations in student web projects including hardcoded credentials, unvalidated file uploads, and string-concatenated SQL queries. Attendees reviewed secure Spring Security 6 filter chains line by line.',
-    outcomes:
-      'Participants completed a security readiness checklist and applied parameterized queries and strict MIME-type verification to their ongoing semester projects.',
-    photos: [
-      {
-        id: 'ph-2',
-        fileName: 'security-seminar-auditorium.jpg',
-        contentType: 'image/jpeg',
-        sizeBytes: 388400,
-        url: '/src/assets/images/activity_seminar_1797997451514.jpg',
-        storagePath: 'activities/2/security-seminar-auditorium.jpg',
-        caption: 'Keynote session on securing REST and Thymeleaf applications in the main auditorium.',
-      },
-    ],
-    createdAt: '2026-09-28T11:00:00.000Z',
-    updatedAt: '2026-09-28T11:00:00.000Z',
-  },
-  {
-    id: 'act-3',
-    accessionNo: 'VTU-CSE-2026-003',
-    title: 'Outcome-Based Assessment & Modern Curriculum Design FDP',
-    type: 'FDP',
-    date: '2026-09-09',
-    venue: 'Department Board Room, 2nd Floor',
-    coordinator: 'Dr. Prakash Hegde',
-    resourcePerson: 'Prof. Sunita Rao, Academic Accreditation Advisor',
-    participantCount: 34,
-    objectives:
-      'Align departmental course outcomes (COs) and program outcomes (POs) with NBA accreditation guidelines and standardize digital activity documentation across faculty coordinators.',
-    description:
-      'A three-day roundtable Faculty Development Program bringing together teaching staff to calibrate rubrics, map laboratory mini-projects to real-world engineering skills, and streamline annual department audit reporting.',
-    outcomes:
-      'Faculty finalized a unified VTU activity report format featuring structured objectives, measurable outcomes, photographic evidence plates, and digital sign-off records.',
-    photos: [
-      {
-        id: 'ph-3',
-        fileName: 'fdp-roundtable-session.jpg',
-        contentType: 'image/jpeg',
-        sizeBytes: 356200,
-        url: '/src/assets/images/activity_fdp_1797997453142.jpg',
-        storagePath: 'activities/3/fdp-roundtable-session.jpg',
-        caption: 'Faculty members reviewing course outcome rubrics during the roundtable session.',
-      },
-    ],
-    createdAt: '2026-09-09T09:15:00.000Z',
-    updatedAt: '2026-09-09T09:15:00.000Z',
-  },
-  {
-    id: 'act-4',
-    accessionNo: 'VTU-CSE-2026-004',
-    title: 'InnovateVTU 24-Hour Smart Campus Hackathon',
-    type: 'HACKATHON',
-    date: '2026-08-22',
-    venue: 'Central Innovation Atrium',
-    coordinator: 'Prof. Neha Joshi',
-    resourcePerson: 'Vikram Shetty & Alumni Mentor Panel',
-    participantCount: 144,
-    objectives:
-      'Foster rapid prototyping, cross-semester teamwork, and clean software design by challenging student teams to build campus utility tools within 24 hours.',
-    description:
-      'Thirty-six teams ideated, architected, and pitched working solutions spanning library seat analytics, automated attendance reporting, sustainable energy tracking, and accessibility navigation. Mentors conducted two structured code reviews focusing on modularity and UX.',
-    outcomes:
-      'Top three winning prototypes were shortlisted for department incubation funding, and six open-source repositories were published by student contributors.',
-    photos: [
-      {
-        id: 'ph-4',
-        fileName: 'smart-campus-hackathon.jpg',
-        contentType: 'image/jpeg',
-        sizeBytes: 492100,
-        url: '/src/assets/images/activity_hackathon_1797997451611.jpg',
-        storagePath: 'activities/4/smart-campus-hackathon.jpg',
-        caption: 'Student teams mapping system flows and prototyping inside the central atrium.',
-      },
-    ],
-    createdAt: '2026-08-22T08:00:00.000Z',
-    updatedAt: '2026-08-22T08:00:00.000Z',
-  },
-  {
-    id: 'act-5',
-    accessionNo: 'VTU-CSE-2026-005',
-    title: 'Enterprise Cloud Data Center & DevOps Industrial Visit',
-    type: 'INDUSTRIAL_VISIT',
-    date: '2026-07-30',
-    venue: 'Orion Cloud Systems Campus, Bengaluru',
-    coordinator: 'Prof. Sandeep Bhat',
-    resourcePerson: 'Meera Krishnan, Director of Cloud Infrastructure',
-    participantCount: 52,
-    objectives:
-      'Expose pre-final year students to high-availability server architecture, automated CI/CD deployment pipelines, cooling efficiency, and production observability.',
-    description:
-      'Students toured the enterprise glass-corridor server facility followed by an engineering briefing on containerized workloads, database connection pooling, backup disaster recovery, and cloud object storage lifecycle policies.',
-    outcomes:
-      'Students gained firsthand understanding of how PostgreSQL databases and external storage buckets scale cleanly in production environments.',
-    photos: [
-      {
-        id: 'ph-5',
-        fileName: 'cloud-datacenter-visit.jpg',
-        contentType: 'image/jpeg',
-        sizeBytes: 438900,
-        url: '/src/assets/images/activity_visit_1797997450673.jpg',
-        storagePath: 'activities/5/cloud-datacenter-visit.jpg',
-        caption: 'Students touring the enterprise server corridor with faculty coordinators.',
-      },
-    ],
-    createdAt: '2026-07-30T14:00:00.000Z',
-    updatedAt: '2026-07-30T14:00:00.000Z',
-  },
-];
+// ── Start completely empty (no pre-existing example activities or reports) ──
+let nextSequence = 1;
+const activities: ActivityRecord[] = [];
+
 
 interface ValidationResult {
   errors: Record<string, string>;
@@ -718,92 +627,9 @@ async function startServer() {
     res.json({ deleted: true });
   });
 
-  // ── Seeded Reports Store & Review Workflow ──
-  let nextReportSeq = 3;
-  const seedRangeEntries = [...activities]
-    .sort((a, b) => a.date.localeCompare(b.date))
-    .map(mapActivityToEntry);
-  const seedRangeContent = buildDefaultContent(seedRangeEntries, {
-    reportTitle: 'Odd Semester Department Activity Report',
-    collegeName: 'VTU Affiliated Engineering Institute',
-    departmentName: 'Department of Computer Science and Engineering',
-    academicYear: '2026-27',
-    preparedBy: 'Prof. Ramesh Kulkarni',
-    coordinatorSignatoryName: 'Prof. Ramesh Kulkarni',
-    hodSignatoryName: 'Dr. Prakash Hegde',
-  });
-
-  const seedSingleEntries = [mapActivityToEntry(activities[0])];
-  const seedSingleContent = buildDefaultContent(seedSingleEntries, {
-    reportTitle: 'Workshop Report: Full-Stack Java & Spring Boot 3',
-    collegeName: 'VTU Affiliated Engineering Institute',
-    departmentName: 'Department of Computer Science and Engineering',
-    academicYear: '2026-27',
-    preparedBy: 'Prof. Ramesh Kulkarni',
-    coordinatorSignatoryName: 'Prof. Ramesh Kulkarni',
-    hodSignatoryName: 'Dr. Prakash Hegde',
-  });
-
-  const reports: StoredReport[] = [
-    {
-      id: 'rep-1',
-      reportCode: 'RPT-CSE-2026-001',
-      scopeType: 'DATE_RANGE',
-      dateFrom: '2026-07-01',
-      dateTo: '2026-10-31',
-      activityId: null,
-      status: 'FINAL',
-      currentVersion: 2,
-      approvedBy: 'Dr. Prakash Hegde',
-      approvedAt: '2026-11-02T11:15:00.000Z',
-      createdAt: '2026-10-20T09:00:00.000Z',
-      updatedAt: '2026-11-02T11:15:00.000Z',
-      content: seedRangeContent,
-      versions: [
-        {
-          versionNumber: 1,
-          statusAtSave: 'DRAFT',
-          savedBy: 'Prof. Ramesh Kulkarni',
-          savedAt: '2026-10-20T09:00:00.000Z',
-          changeNote: 'Initial draft generated from activity date range 2026-07-01 to 2026-10-31.',
-          content: cloneContent(seedRangeContent),
-        },
-        {
-          versionNumber: 2,
-          statusAtSave: 'FINAL',
-          savedBy: 'Dr. Prakash Hegde',
-          savedAt: '2026-11-02T11:15:00.000Z',
-          changeNote: 'Reviewed certificate wording and approved final report for export.',
-          content: cloneContent(seedRangeContent),
-        },
-      ],
-    },
-    {
-      id: 'rep-2',
-      reportCode: 'RPT-CSE-2026-002',
-      scopeType: 'SINGLE_ACTIVITY',
-      dateFrom: activities[0].date,
-      dateTo: activities[0].date,
-      activityId: activities[0].id,
-      status: 'DRAFT',
-      currentVersion: 1,
-      approvedBy: null,
-      approvedAt: null,
-      createdAt: '2026-10-16T14:20:00.000Z',
-      updatedAt: '2026-10-16T14:20:00.000Z',
-      content: seedSingleContent,
-      versions: [
-        {
-          versionNumber: 1,
-          statusAtSave: 'DRAFT',
-          savedBy: 'Prof. Ramesh Kulkarni',
-          savedAt: '2026-10-16T14:20:00.000Z',
-          changeNote: 'Initial draft generated for single activity.',
-          content: cloneContent(seedSingleContent),
-        },
-      ],
-    },
-  ];
+  // ── Empty Reports Store (no pre-existing example reports) ──
+  let nextReportSeq = 1;
+  const reports: StoredReport[] = [];
 
   // List & Fetch Reports
   app.get('/api/reports', (_req: Request, res: Response) => {
@@ -820,24 +646,12 @@ async function startServer() {
     res.json({ report });
   });
 
-  // Generate New DRAFT Report (Date Range or Single Activity)
+  // Generate New Department DRAFT Report (Date Range OR Single Activity; VTU/BLDEACET/Principal locked; Dept & HOD editable)
   app.post('/api/reports/generate', requireAdmin, (req: Request, res: Response) => {
     const b = (req.body ?? {}) as Record<string, unknown>;
-    const scopeType = b.scopeType === 'SINGLE_ACTIVITY' ? 'SINGLE_ACTIVITY' : 'DATE_RANGE';
-    const reportTitle = String(b.reportTitle ?? '').trim();
-    const collegeName = String(b.collegeName ?? '').trim();
-    const departmentName = String(b.departmentName ?? '').trim();
-    const academicYear = String(b.academicYear ?? '').trim();
-    const preparedBy = String(b.preparedBy ?? getAdminUser(req)).trim();
-    const coordinatorSignatoryName = String(b.coordinatorSignatoryName ?? '').trim();
-    const hodSignatoryName = String(b.hodSignatoryName ?? '').trim();
-
-    if (reportTitle.length < 3 || !collegeName || !departmentName || !academicYear) {
-      res.status(400).json({
-        error: 'Report title, college name, department name, and academic year are required.',
-      });
-      return;
-    }
+    const rawScope = String(b.scopeType ?? 'DATE_RANGE').toUpperCase();
+    const scopeType: 'DATE_RANGE' | 'SINGLE_ACTIVITY' =
+      rawScope === 'SINGLE_ACTIVITY' ? 'SINGLE_ACTIVITY' : 'DATE_RANGE';
 
     let selected: ActivityRecord[] = [];
     let dateFrom: string | null = null;
@@ -845,52 +659,76 @@ async function startServer() {
     let activityId: string | null = null;
 
     if (scopeType === 'SINGLE_ACTIVITY') {
-      activityId = String(b.activityId ?? '').trim();
-      const match = activities.find((a) => a.id === activityId);
+      const requestedId = String(b.activityId ?? '').trim();
+      const match = activities.find((a) => a.id === requestedId);
       if (!match) {
-        res.status(404).json({ error: 'Selected activity was not found.' });
+        res.status(404).json({ error: 'Please select an existing activity for this report.' });
         return;
       }
       selected = [match];
       dateFrom = match.date;
       dateTo = match.date;
+      activityId = match.id;
     } else {
-      dateFrom = String(b.dateFrom ?? '').trim();
-      dateTo = String(b.dateTo ?? '').trim();
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(dateFrom) || !/^\d{4}-\d{2}-\d{2}$/.test(dateTo)) {
-        res.status(400).json({ error: 'Please select valid From and To dates (YYYY-MM-DD).' });
-        return;
-      }
-      if (dateFrom > dateTo) {
-        res.status(400).json({ error: 'Start date cannot be later than end date.' });
+      const from = String(b.dateFrom ?? '').trim();
+      const to = String(b.dateTo ?? '').trim();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to) || from > to) {
+        res.status(400).json({ error: 'Please provide a valid start and end date range.' });
         return;
       }
       selected = activities
-        .filter((a) => a.date >= dateFrom! && a.date <= dateTo!)
+        .filter((a) => a.date >= from && a.date <= to)
         .sort((a, b) => a.date.localeCompare(b.date));
       if (selected.length === 0) {
         res.status(400).json({
-          error: `No department activities found between ${dateFrom} and ${dateTo}.`,
+          error: `No activities found between ${from} and ${to}. Add activities in that range first.`,
         });
         return;
       }
+      dateFrom = from;
+      dateTo = to;
+    }
+
+    const defaultTitle =
+      scopeType === 'SINGLE_ACTIVITY'
+        ? selected[0].title
+        : `Department Activity Report (${dateFrom} to ${dateTo})`;
+    const reportTitle = String(b.reportTitle ?? defaultTitle).trim() || defaultTitle;
+    const reportSubtitle = String(b.reportSubtitle ?? '').trim();
+    const departmentName =
+      String(b.departmentName ?? DEFAULT_DEPARTMENT_NAME).trim() || DEFAULT_DEPARTMENT_NAME;
+    const academicYear =
+      String(b.academicYear ?? DEFAULT_ACADEMIC_YEAR).trim() || DEFAULT_ACADEMIC_YEAR;
+    const coordinatorSignatoryName =
+      String(b.coordinatorSignatoryName ?? selected[0].coordinator).trim() ||
+      selected[0].coordinator;
+    const preparedBy = String(b.preparedBy ?? coordinatorSignatoryName).trim() || coordinatorSignatoryName;
+    const hodSignatoryName =
+      String(b.hodSignatoryName ?? DEFAULT_HOD_NAME).trim() || DEFAULT_HOD_NAME;
+
+    if (reportTitle.length < 3) {
+      res.status(400).json({ error: 'Report title must be at least 3 characters.' });
+      return;
     }
 
     const seq = nextReportSeq++;
     const now = new Date().toISOString();
     const content = buildDefaultContent(selected.map(mapActivityToEntry), {
       reportTitle,
-      collegeName,
+      reportSubtitle,
       departmentName,
       academicYear,
       preparedBy,
+      dateFrom,
+      dateTo,
       coordinatorSignatoryName,
       hodSignatoryName,
     });
+    const uniqueCode = crypto.randomBytes(3).toString('hex').toUpperCase();
 
     const report: StoredReport = {
-      id: `rep-${seq}`,
-      reportCode: `RPT-CSE-${academicYear.slice(0, 4)}-${String(seq).padStart(3, '0')}`,
+      id: `rep-${seq}-${uniqueCode.toLowerCase()}`,
+      reportCode: `RPT-${academicYear.slice(0, 4)}-${uniqueCode}`,
       scopeType,
       dateFrom,
       dateTo,
@@ -911,7 +749,7 @@ async function startServer() {
           changeNote:
             scopeType === 'SINGLE_ACTIVITY'
               ? `Initial draft generated for "${selected[0].title}".`
-              : `Initial draft generated for ${dateFrom} to ${dateTo} (${selected.length} activities).`,
+              : `Initial draft generated for ${selected.length} activities (${dateFrom} to ${dateTo}).`,
           content: cloneContent(content),
         },
       ],
@@ -921,25 +759,37 @@ async function startServer() {
     res.status(201).json({ report });
   });
 
-  // Save Edited Report Sections (always creates a new immutable version snapshot)
+  // Save Edited Report Sections (keeps VTU/College/Principal locked; Dept & HOD remain editable)
   app.put('/api/reports/:id', requireAdmin, (req: Request, res: Response) => {
     const report = reports.find((r) => r.id === req.params.id);
     if (!report) {
       res.status(404).json({ error: 'Report not found.' });
       return;
     }
-    const content = req.body?.content as ExportReportContent | undefined;
+    const incoming = req.body?.content as ExportReportContent | undefined;
     const changeNote = String(req.body?.changeNote ?? 'Saved edited report sections.').trim().slice(0, 240);
 
-    if (!content || !content.reportTitle?.trim() || !Array.isArray(content.activities)) {
+    if (!incoming || !incoming.reportTitle?.trim() || !Array.isArray(incoming.activities)) {
       res.status(400).json({ error: 'Invalid report content submitted.' });
       return;
     }
 
+    const sanitized: ExportReportContent = {
+      ...cloneContent(incoming),
+      universityName: VTU_UNIVERSITY_FULL,
+      collegeName: COLLEGE_NAME_FULL,
+      collegeShortName: COLLEGE_NAME_SHORT,
+      principalName: PRINCIPAL_NAME,
+      departmentName: incoming.departmentName?.trim() || DEFAULT_DEPARTMENT_NAME,
+      hodSignatoryName: incoming.hodSignatoryName?.trim() || DEFAULT_HOD_NAME,
+      hodSignatoryTitle: 'Head of Department',
+      coordinatorSignatoryTitle: incoming.coordinatorSignatoryTitle?.trim() || 'Faculty Coordinator',
+    };
+
     const now = new Date().toISOString();
     const wasFinal = report.status === 'FINAL';
     const nextVersion = report.currentVersion + 1;
-    report.content = cloneContent(content);
+    report.content = sanitized;
     report.currentVersion = nextVersion;
     report.updatedAt = now;
     if (wasFinal) {
@@ -954,7 +804,7 @@ async function startServer() {
       savedBy: getAdminUser(req),
       savedAt: now,
       changeNote: wasFinal ? `${changeNote} (Reset to DRAFT after post-approval edit)` : changeNote,
-      content: cloneContent(content),
+      content: cloneContent(sanitized),
     });
 
     res.json({ report });

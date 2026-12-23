@@ -108,10 +108,14 @@ SUPABASE_BUCKET=activity-photos
 ADMIN_USERNAME=admin
 ADMIN_PASSWORD=CHANGE_ME_STRONG_PASSWORD
 
-# Department & Institution Details (printed on official VTU reports)
-APP_DEPARTMENT_NAME=Department of Computer Science and Engineering
-APP_COLLEGE_NAME=Visvesvaraya Technological University Affiliated Institute
-APP_ACADEMIC_YEAR=2026-27
+# Institution Details (University, College & Principal are fixed; Department & HOD are editable per report)
+APP_UNIVERSITY_NAME=VISVESVARAYA TECHNOLOGICAL UNIVERSITY, JNANA SANGAMA, BELAGAVI, KARNATAKA
+APP_COLLEGE_NAME=B.L.D.E. Association's VACHANA PITAMAHA DR. P. G. HALAKATTI COLLEGE OF ENGINEERING AND TECHNOLOGY, VIJAYAPURA – 586103
+APP_COLLEGE_SHORT_NAME=BLDEA's V. P. Dr. P. G. Halakatti College of Engineering and Technology, Vijayapura
+APP_PRINCIPAL_NAME=Dr. Manjunath P.
+APP_DEPARTMENT_NAME=DEPARTMENT OF CSE (AI & ML)
+APP_HOD_NAME=Dr. Sumangala Biradar
+APP_ACADEMIC_YEAR=2026 – 2027
 SERVER_PORT=8080
 
 # Optional: Gemini API key for "Draft with AI" formal wording assistant (server-side only)
@@ -212,7 +216,7 @@ CREATE POLICY "Public Read Activity Photos"
 CREATE TABLE IF NOT EXISTS public.reports (
     id              BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     report_code     VARCHAR(40)  NOT NULL UNIQUE,
-    scope_type      VARCHAR(24)  NOT NULL CHECK (scope_type IN ('DATE_RANGE', 'SINGLE_ACTIVITY')),
+    scope_type      VARCHAR(24)  NOT NULL DEFAULT 'SINGLE_ACTIVITY' CHECK (scope_type IN ('DATE_RANGE', 'SINGLE_ACTIVITY')),
     date_from       DATE,
     date_to         DATE,
     activity_id     BIGINT REFERENCES public.activities(id) ON DELETE SET NULL,
@@ -309,9 +313,13 @@ app:
   auth:
     session-secret: \${AUTH_SESSION_SECRET:}
     cookie-secure: \${COOKIE_SECURE:true}
-  department-name: \${APP_DEPARTMENT_NAME:Department of Computer Science and Engineering}
-  college-name: \${APP_COLLEGE_NAME:VTU Affiliated Engineering College}
-  academic-year: \${APP_ACADEMIC_YEAR:2026-27}
+  university-name: \${APP_UNIVERSITY_NAME:VISVESVARAYA TECHNOLOGICAL UNIVERSITY, JNANA SANGAMA, BELAGAVI, KARNATAKA}
+  college-name: \${APP_COLLEGE_NAME:B.L.D.E. Association's VACHANA PITAMAHA DR. P. G. HALAKATTI COLLEGE OF ENGINEERING AND TECHNOLOGY, VIJAYAPURA – 586103}
+  college-short-name: \${APP_COLLEGE_SHORT_NAME:BLDEA's V. P. Dr. P. G. Halakatti College of Engineering and Technology, Vijayapura}
+  principal-name: \${APP_PRINCIPAL_NAME:Dr. Manjunath P.}
+  department-name: \${APP_DEPARTMENT_NAME:DEPARTMENT OF CSE (AI & ML)}
+  hod-name: \${APP_HOD_NAME:Dr. Sumangala Biradar}
+  academic-year: \${APP_ACADEMIC_YEAR:2026 – 2027}
   upload:
     max-total-bytes: 4194304
 

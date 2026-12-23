@@ -1,6 +1,16 @@
 import React from 'react';
 import { X, Printer, Pencil, Trash2 } from 'lucide-react';
-import { ACTIVITY_TYPE_LABELS, type Activity } from '../types';
+import {
+  ACTIVITY_TYPE_LABELS,
+  BLDEA_LOGO_URL,
+  COLLEGE_NAME_FULL,
+  DEFAULT_ACADEMIC_YEAR,
+  DEFAULT_DEPARTMENT_NAME,
+  DEFAULT_HOD_NAME,
+  VTU_LOGO_URL,
+  VTU_UNIVERSITY_FULL,
+  type Activity,
+} from '../types';
 import { TiltCard3D } from './TiltCard3D';
 
 interface ReportPreviewModalProps {
@@ -71,108 +81,94 @@ export const ReportPreviewModal: React.FC<ReportPreviewModalProps> = ({
           </div>
         </div>
 
-        {/* Official VTU Printable Report Folio */}
-        <TiltCard3D maxTiltDeg={1.4} className="rounded-2xl">
-          <article className="print-report-page rounded-2xl border border-[#D6CEBE] bg-white px-8 py-10 shadow-2xl md:px-14 md:py-12">
-            <header className="border-b border-[#D6CEBE] pb-6 text-center">
-              <p className="text-xs font-medium tracking-wider text-[#57534E]">
-                Visvesvaraya Technological University Affiliated Institute
-              </p>
-              <h2 className="mt-1.5 font-serif text-xl font-semibold text-[#1C1917] md:text-2xl">
-                Department of Computer Science and Engineering
-              </h2>
-              <p className="mt-2 font-mono text-xs text-[#78716C] tabular-nums">
-                Activity Report · Academic Year 2026–27 · Ref: {activity.accessionNo}
+        {/* VTU / BLDEACET Bordered Printable Sheet */}
+        <TiltCard3D maxTiltDeg={1.2} className="rounded-xl">
+          <article className="print-report-page border border-[#555555] bg-white p-6 font-serif text-[#111111] shadow-2xl md:p-10">
+            <header className="border-b border-[#777777] pb-5 text-center">
+              <div className="flex items-center justify-center gap-6">
+                <img src={VTU_LOGO_URL} alt="VTU emblem" className="h-14 w-14 object-contain" />
+                <div>
+                  <p className="text-[11px] tracking-wide text-[#292524]">
+                    {VTU_UNIVERSITY_FULL}
+                  </p>
+                  <h2 className="mt-1 text-sm font-bold text-[#B91C1C] md:text-base">
+                    {COLLEGE_NAME_FULL}
+                  </h2>
+                  <p className="mt-1 text-xs font-semibold text-[#111111]">
+                    {DEFAULT_DEPARTMENT_NAME} · {DEFAULT_ACADEMIC_YEAR}
+                  </p>
+                </div>
+                <img src={BLDEA_LOGO_URL} alt="BLDEACET emblem" className="h-14 w-14 object-contain" />
+              </div>
+              <p className="mt-2 font-mono text-[11px] text-[#57534E] tabular-nums">
+                Department Activity Report · Ref: {activity.accessionNo}
               </p>
             </header>
 
-            <div className="mt-8">
-              <p className="text-xs font-medium text-[#1E3A8A]">
+            <div className="mt-7">
+              <p className="text-xs font-semibold text-[#0F9D58]">
                 {ACTIVITY_TYPE_LABELS[activity.type]}
               </p>
               <h1
                 id="report-sheet-title"
-                className="mt-1 font-serif text-2xl font-semibold leading-tight text-[#1C1917] md:text-3xl"
+                className="mt-1 text-2xl font-bold leading-tight text-[#111111]"
               >
                 {activity.title}
               </h1>
             </div>
 
-            <dl className="mt-7 grid grid-cols-2 gap-x-6 gap-y-4 border-y border-[#E2DDD3] py-5 md:grid-cols-3">
-              <div>
-                <dt className="text-xs text-[#78716C]">Date</dt>
-                <dd className="mt-0.5 font-mono text-sm font-medium tabular-nums text-[#1C1917]">
-                  {activity.date}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-xs text-[#78716C]">Venue</dt>
-                <dd className="mt-0.5 text-sm font-medium text-[#1C1917]">{activity.venue}</dd>
-              </div>
-              <div>
-                <dt className="text-xs text-[#78716C]">Participants</dt>
-                <dd className="mt-0.5 font-mono text-sm font-medium tabular-nums text-[#1C1917]">
-                  {activity.participantCount}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-xs text-[#78716C]">Faculty Coordinator</dt>
-                <dd className="mt-0.5 text-sm font-medium text-[#1C1917]">
-                  {activity.coordinator}
-                </dd>
-              </div>
-              <div className="col-span-2">
-                <dt className="text-xs text-[#78716C]">Resource Person</dt>
-                <dd className="mt-0.5 text-sm font-medium text-[#1C1917]">
-                  {activity.resourcePerson}
-                </dd>
-              </div>
-            </dl>
+            <table className="mt-6 w-full border-collapse text-sm">
+              <tbody>
+                {[
+                  ['Date', activity.date],
+                  ['Venue', activity.venue],
+                  ['Participants', String(activity.participantCount)],
+                  ['Faculty Coordinator', activity.coordinator],
+                  ['Resource Person', activity.resourcePerson],
+                ].map(([label, val]) => (
+                  <tr key={label}>
+                    <td className="w-44 border border-[#777777] px-3 py-1.5 font-bold">{label}</td>
+                    <td className="border border-[#777777] px-3 py-1.5">{val}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
 
             <section className="print-break-inside-avoid mt-7">
-              <h3 className="font-serif text-lg font-semibold text-[#1C1917]">01. Objectives</h3>
-              <p className="mt-2 max-w-[70ch] whitespace-pre-line text-sm leading-relaxed text-[#44403C]">
+              <h3 className="text-base font-bold text-[#111111]">1. Objectives</h3>
+              <p className="mt-2 whitespace-pre-line text-justify text-sm leading-7">
                 {activity.objectives}
               </p>
             </section>
 
             <section className="print-break-inside-avoid mt-7">
-              <h3 className="font-serif text-lg font-semibold text-[#1C1917]">
-                02. Detailed Description
-              </h3>
-              <p className="mt-2 max-w-[70ch] whitespace-pre-line text-sm leading-relaxed text-[#44403C]">
+              <h3 className="text-base font-bold text-[#111111]">2. Detailed Description</h3>
+              <p className="mt-2 whitespace-pre-line text-justify text-sm leading-7">
                 {activity.description}
               </p>
             </section>
 
             <section className="print-break-inside-avoid mt-7">
-              <h3 className="font-serif text-lg font-semibold text-[#1C1917]">03. Outcomes</h3>
-              <p className="mt-2 max-w-[70ch] whitespace-pre-line text-sm leading-relaxed text-[#44403C]">
+              <h3 className="text-base font-bold text-[#111111]">3. Outcomes</h3>
+              <p className="mt-2 whitespace-pre-line text-justify text-sm leading-7">
                 {activity.outcomes}
               </p>
             </section>
 
             {activity.photos.length > 0 && (
               <section className="print-break-inside-avoid mt-8">
-                <h3 className="font-serif text-lg font-semibold text-[#1C1917]">
-                  04. Photographic Evidence
-                </h3>
+                <h3 className="text-base font-bold text-[#111111]">4. Photographic Evidence</h3>
                 <div className="mt-3 grid gap-4 sm:grid-cols-2">
                   {activity.photos.map((photo, index) => (
-                    <figure
-                      key={photo.id}
-                      className="overflow-hidden rounded-lg border border-[#E2DDD3] bg-[#F8F6F1]"
-                    >
-                      <div className="aspect-[4/3] w-full bg-[#EBE6DF]">
-                        <img
-                          src={photo.url}
-                          alt={photo.caption || photo.fileName}
-                          referrerPolicy="no-referrer"
-                          className="h-full w-full object-cover"
-                        />
-                      </div>
-                      <figcaption className="px-3 py-2 font-serif text-xs italic text-[#57534E]">
-                        Fig. {index + 1} — {photo.caption || photo.fileName}
+                    <figure key={photo.id} className="border border-[#999999] bg-white p-2">
+                      <img
+                        src={photo.url}
+                        alt={photo.caption || photo.fileName}
+                        referrerPolicy="no-referrer"
+                        className="aspect-[4/3] w-full object-cover"
+                      />
+                      <figcaption className="mt-2 text-center text-xs italic text-[#292524]">
+                        Figure 4.{index + 1}: {photo.caption || photo.fileName}
                       </figcaption>
                     </figure>
                   ))}
@@ -180,16 +176,14 @@ export const ReportPreviewModal: React.FC<ReportPreviewModalProps> = ({
               </section>
             )}
 
-            <footer className="print-break-inside-avoid mt-14 grid grid-cols-2 gap-12 pt-4 text-center">
+            <footer className="print-break-inside-avoid mt-14 grid grid-cols-2 gap-12 pt-4 text-sm">
               <div>
-                <div className="mx-auto h-10 max-w-[200px] border-b border-[#1C1917]" />
-                <p className="mt-2 text-sm font-semibold text-[#1C1917]">Faculty Coordinator</p>
-                <p className="text-xs text-[#57534E]">{activity.coordinator}</p>
+                <p>Faculty Signature: ___________</p>
+                <p className="mt-2">{activity.coordinator}</p>
               </div>
               <div>
-                <div className="mx-auto h-10 max-w-[200px] border-b border-[#1C1917]" />
-                <p className="mt-2 text-sm font-semibold text-[#1C1917]">Head of Department</p>
-                <p className="text-xs text-[#57534E]">Computer Science &amp; Engineering</p>
+                <p>Head of Department: __________</p>
+                <p className="mt-2">{DEFAULT_HOD_NAME}</p>
               </div>
             </footer>
           </article>

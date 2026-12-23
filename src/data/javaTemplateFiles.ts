@@ -346,7 +346,7 @@ export const JAVA_TEMPLATE_FILES: ProjectFile[] = [
         <div class="form-row-2">
             <div class="field">
                 <label for="coordinator">Faculty Coordinator *</label>
-                <input id="coordinator" type="text" th:field="*{coordinator}" placeholder="e.g., Prof. Ramesh Kulkarni" />
+                <input id="coordinator" type="text" th:field="*{coordinator}" placeholder="Enter faculty coordinator name" />
                 <span class="field-error" th:if="\${#fields.hasErrors('coordinator')}" th:errors="*{coordinator}"></span>
             </div>
             <div class="field">

@@ -346,13 +346,21 @@ import java.util.List;
 public class ReportContentDto {
 
     private String reportTitle;
+    private String reportSubtitle;
+    private String universityName;
     private String collegeName;
+    private String collegeShortName;
+    private String principalName;
     private String departmentName;
     private String academicYear;
     private String preparedBy;
+    private String usn;
     private String certificateText;
+    private String acknowledgementText;
+    private String abstractText;
     private String overallOutcomes;
     private String conclusion;
+    private String referencesText;
     private String coordinatorSignatoryName;
     private String coordinatorSignatoryTitle;
     private String hodSignatoryName;
@@ -361,20 +369,36 @@ public class ReportContentDto {
 
     public String getReportTitle() { return reportTitle; }
     public void setReportTitle(String reportTitle) { this.reportTitle = reportTitle; }
+    public String getReportSubtitle() { return reportSubtitle; }
+    public void setReportSubtitle(String reportSubtitle) { this.reportSubtitle = reportSubtitle; }
+    public String getUniversityName() { return universityName; }
+    public void setUniversityName(String universityName) { this.universityName = universityName; }
     public String getCollegeName() { return collegeName; }
     public void setCollegeName(String collegeName) { this.collegeName = collegeName; }
+    public String getCollegeShortName() { return collegeShortName; }
+    public void setCollegeShortName(String collegeShortName) { this.collegeShortName = collegeShortName; }
+    public String getPrincipalName() { return principalName; }
+    public void setPrincipalName(String principalName) { this.principalName = principalName; }
     public String getDepartmentName() { return departmentName; }
     public void setDepartmentName(String departmentName) { this.departmentName = departmentName; }
     public String getAcademicYear() { return academicYear; }
     public void setAcademicYear(String academicYear) { this.academicYear = academicYear; }
     public String getPreparedBy() { return preparedBy; }
     public void setPreparedBy(String preparedBy) { this.preparedBy = preparedBy; }
+    public String getUsn() { return usn; }
+    public void setUsn(String usn) { this.usn = usn; }
     public String getCertificateText() { return certificateText; }
     public void setCertificateText(String certificateText) { this.certificateText = certificateText; }
+    public String getAcknowledgementText() { return acknowledgementText; }
+    public void setAcknowledgementText(String acknowledgementText) { this.acknowledgementText = acknowledgementText; }
+    public String getAbstractText() { return abstractText; }
+    public void setAbstractText(String abstractText) { this.abstractText = abstractText; }
     public String getOverallOutcomes() { return overallOutcomes; }
     public void setOverallOutcomes(String overallOutcomes) { this.overallOutcomes = overallOutcomes; }
     public String getConclusion() { return conclusion; }
     public void setConclusion(String conclusion) { this.conclusion = conclusion; }
+    public String getReferencesText() { return referencesText; }
+    public void setReferencesText(String referencesText) { this.referencesText = referencesText; }
     public String getCoordinatorSignatoryName() { return coordinatorSignatoryName; }
     public void setCoordinatorSignatoryName(String v) { this.coordinatorSignatoryName = v; }
     public String getCoordinatorSignatoryTitle() { return coordinatorSignatoryTitle; }
@@ -462,7 +486,6 @@ import java.time.LocalDate;
 
 public class ReportGenerateDto {
 
-    @NotBlank(message = "Select a report scope.")
     private String scopeType = "DATE_RANGE";
 
     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
@@ -477,7 +500,9 @@ public class ReportGenerateDto {
     @Size(min = 3, max = 200, message = "Report title must be 3 to 200 characters.")
     private String reportTitle;
 
-    @NotBlank(message = "College name is required.")
+    private String reportSubtitle;
+
+    // College, University, and Principal are fixed server-side
     private String collegeName;
 
     @NotBlank(message = "Department name is required.")
@@ -502,6 +527,8 @@ public class ReportGenerateDto {
     public void setActivityId(Long activityId) { this.activityId = activityId; }
     public String getReportTitle() { return reportTitle; }
     public void setReportTitle(String reportTitle) { this.reportTitle = reportTitle; }
+    public String getReportSubtitle() { return reportSubtitle; }
+    public void setReportSubtitle(String reportSubtitle) { this.reportSubtitle = reportSubtitle; }
     public String getCollegeName() { return collegeName; }
     public void setCollegeName(String collegeName) { this.collegeName = collegeName; }
     public String getDepartmentName() { return departmentName; }
@@ -704,7 +731,7 @@ public interface ReportExportService {
     path: 'src/main/java/in/edu/vtu/deptreport/service/impl/ReportExportServiceImpl.java',
     layer: 'service',
     language: 'java',
-    summary: 'Full OpenPDF & Apache POI implementation with cover, certificate, TOC, summary table, photos, outcomes, conclusion, signatures, and page numbers.',
+    summary: 'OpenPDF & Apache POI implementation for Department Activity Reports in the bordered serif VTU/BLDEACET format.',
     content: `package in.edu.vtu.deptreport.service.impl;
 
 import com.lowagie.text.Document;
@@ -721,7 +748,6 @@ import com.lowagie.text.pdf.PdfContentByte;
 import com.lowagie.text.pdf.PdfPCell;
 import com.lowagie.text.pdf.PdfPTable;
 import com.lowagie.text.pdf.PdfPageEventHelper;
-import com.lowagie.text.pdf.PdfTemplate;
 import com.lowagie.text.pdf.PdfWriter;
 import in.edu.vtu.deptreport.config.SupabaseProperties;
 import in.edu.vtu.deptreport.dto.ReportContentDto;
@@ -730,21 +756,23 @@ import in.edu.vtu.deptreport.dto.ReportContentDto.ReportPhotoCaptionDto;
 import in.edu.vtu.deptreport.model.Report;
 import in.edu.vtu.deptreport.service.ReportExportService;
 import org.apache.poi.util.Units;
-import org.apache.poi.xwpf.model.XWPFHeaderFooterPolicy;
 import org.apache.poi.xwpf.usermodel.ParagraphAlignment;
 import org.apache.poi.xwpf.usermodel.XWPFDocument;
-import org.apache.poi.xwpf.usermodel.XWPFFooter;
-import org.apache.poi.xwpf.usermodel.XWPFHeader;
 import org.apache.poi.xwpf.usermodel.XWPFParagraph;
 import org.apache.poi.xwpf.usermodel.XWPFRun;
 import org.apache.poi.xwpf.usermodel.XWPFTable;
 import org.apache.poi.xwpf.usermodel.XWPFTableRow;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTBorder;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTPageBorders;
 import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTSectPr;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.STBorder;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.STPageBorderOffset;
 import org.springframework.stereotype.Service;
 
 import java.awt.Color;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.math.BigInteger;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -755,9 +783,11 @@ import java.util.List;
 @Service
 public class ReportExportServiceImpl implements ReportExportService {
 
-    private static final Color NAVY = new Color(30, 58, 138);
-    private static final Color INK = new Color(28, 25, 23);
-    private static final Color MUTED = new Color(87, 83, 78);
+    private static final Color RED_ACCENT = new Color(165, 28, 48);
+    private static final Color EMERALD_ACCENT = new Color(22, 101, 52);
+    private static final Color BORDER_INK = new Color(90, 90, 90);
+    private static final Color INK = new Color(17, 24, 39);
+    private static final Color HEADER_FILL = new Color(243, 244, 246);
 
     private final SupabaseProperties supabaseProperties;
     private final HttpClient httpClient = HttpClient.newBuilder()
@@ -774,164 +804,317 @@ public class ReportExportServiceImpl implements ReportExportService {
             throw new IllegalStateException("Final PDF export is blocked until status is FINAL.");
         }
 
+        List<ReportActivitySectionDto> activities = content.getActivities() == null
+                ? List.of() : content.getActivities();
+        boolean hasRefs = content.getReferencesText() != null && !content.getReferencesText().isBlank();
+        int totalParticipants = activities.stream()
+                .mapToInt(a -> a.getParticipantCount() == null ? 0 : a.getParticipantCount())
+                .sum();
+        String periodText = "DATE_RANGE".equalsIgnoreCase(report.getScopeType())
+                ? report.getDateFrom() + " to " + report.getDateTo()
+                : (activities.isEmpty() ? safe(report.getDateFrom() == null ? "" : report.getDateFrom().toString())
+                        : safe(activities.get(0).getDate()));
+
         try (ByteArrayOutputStream out = new ByteArrayOutputStream()) {
-            Document doc = new Document(PageSize.A4, 54, 54, 62, 62);
+            Document doc = new Document(PageSize.A4, 58, 58, 58, 62);
             PdfWriter writer = PdfWriter.getInstance(doc, out);
-            writer.setPageEvent(new AcademicPageEvents(report, content));
+            writer.setPageEvent(new BorderedPageNumberEvent());
             doc.open();
 
-            Font titleFont = FontFactory.getFont(FontFactory.TIMES_BOLD, 24, INK);
-            Font h1Font = FontFactory.getFont(FontFactory.TIMES_BOLD, 16, NAVY);
-            Font h2Font = FontFactory.getFont(FontFactory.TIMES_BOLD, 12, NAVY);
-            Font bodyFont = FontFactory.getFont(FontFactory.HELVETICA, 10.5f, INK);
-            Font mutedFont = FontFactory.getFont(FontFactory.HELVETICA, 9.5f, MUTED);
-            Font captionFont = FontFactory.getFont(FontFactory.TIMES_ITALIC, 9, MUTED);
+            Font times10 = FontFactory.getFont(FontFactory.TIMES_ROMAN, 10, INK);
+            Font times10Bold = FontFactory.getFont(FontFactory.TIMES_BOLD, 10, INK);
+            Font times11 = FontFactory.getFont(FontFactory.TIMES_ROMAN, 11, INK);
+            Font times11Bold = FontFactory.getFont(FontFactory.TIMES_BOLD, 11, INK);
+            Font times12 = FontFactory.getFont(FontFactory.TIMES_ROMAN, 12, INK);
+            Font times12Bold = FontFactory.getFont(FontFactory.TIMES_BOLD, 12, INK);
+            Font times14Bold = FontFactory.getFont(FontFactory.TIMES_BOLD, 14, INK);
+            Font times16Bold = FontFactory.getFont(FontFactory.TIMES_BOLD, 16, INK);
+            Font times10Italic = FontFactory.getFont(FontFactory.TIMES_ITALIC, 10, INK);
+            Font redCollege = FontFactory.getFont(FontFactory.TIMES_BOLD, 13.5f, RED_ACCENT);
+            Font redDept = FontFactory.getFont(FontFactory.TIMES_BOLD, 12, RED_ACCENT);
+            Font emeraldHead = FontFactory.getFont(FontFactory.TIMES_BOLD, 14, EMERALD_ACCENT);
+            Font subBlue = FontFactory.getFont(FontFactory.TIMES_BOLD, 10.5f, new Color(30, 58, 138));
 
             // 1. Cover Page
-            Paragraph college = new Paragraph(safe(content.getCollegeName()).toUpperCase(), h1Font);
-            college.setAlignment(Element.ALIGN_CENTER);
-            college.setSpacingBefore(90);
-            doc.add(college);
+            Paragraph uni = new Paragraph(safe(content.getUniversityName()), times12);
+            uni.setAlignment(Element.ALIGN_CENTER);
+            uni.setSpacingBefore(18);
+            uni.setSpacingAfter(28);
+            doc.add(uni);
 
-            Paragraph dept = new Paragraph(safe(content.getDepartmentName()), bodyFont);
-            dept.setAlignment(Element.ALIGN_CENTER);
-            dept.setSpacingAfter(65);
-            doc.add(dept);
+            Paragraph label = new Paragraph("DEPARTMENT ACTIVITY REPORT", times12Bold);
+            label.setAlignment(Element.ALIGN_CENTER);
+            label.setSpacingAfter(6);
+            doc.add(label);
 
-            Paragraph title = new Paragraph(safe(content.getReportTitle()), titleFont);
+            if (content.getReportSubtitle() != null && !content.getReportSubtitle().isBlank()) {
+                Paragraph sub = new Paragraph(content.getReportSubtitle(), times11);
+                sub.setAlignment(Element.ALIGN_CENTER);
+                sub.setSpacingAfter(14);
+                doc.add(sub);
+            }
+
+            Paragraph title = new Paragraph(safe(content.getReportTitle()), times16Bold);
             title.setAlignment(Element.ALIGN_CENTER);
-            title.setSpacingAfter(18);
+            title.setSpacingBefore(12);
+            title.setSpacingAfter(12);
             doc.add(title);
 
-            Paragraph ay = new Paragraph("Academic Year: " + safe(content.getAcademicYear()), bodyFont);
-            ay.setAlignment(Element.ALIGN_CENTER);
-            doc.add(ay);
+            Paragraph periodP = new Paragraph("Reporting Period: " + periodText, times11);
+            periodP.setAlignment(Element.ALIGN_CENTER);
+            periodP.setSpacingAfter(4);
+            doc.add(periodP);
 
-            Paragraph ref = new Paragraph(
-                    "Ref: " + report.getReportCode() + "  |  Version " + report.getCurrentVersion() + " (FINAL)",
-                    mutedFont);
-            ref.setAlignment(Element.ALIGN_CENTER);
-            ref.setSpacingAfter(110);
-            doc.add(ref);
+            Paragraph codeP = new Paragraph("Reference Code: " + safe(report.getReportCode()), times10Italic);
+            codeP.setAlignment(Element.ALIGN_CENTER);
+            codeP.setSpacingAfter(34);
+            doc.add(codeP);
 
-            Paragraph prepared = new Paragraph("Submitted by: " + safe(content.getPreparedBy()), bodyFont);
-            prepared.setAlignment(Element.ALIGN_CENTER);
-            doc.add(prepared);
+            PdfPTable meta = new PdfPTable(new float[]{2.4f, 3.6f});
+            meta.setWidthPercentage(76);
+            addCoverMetaRow(meta, "PREPARED BY", ": " + safe(content.getPreparedBy()).toUpperCase(), times11);
+            addCoverMetaRow(meta, "COORDINATOR", ": " + safe(content.getCoordinatorSignatoryName()), times11);
+            addCoverMetaRow(meta, "TOTAL ACTIVITIES", ": " + activities.size() + " (" + totalParticipants + " Participants)", times11);
+            doc.add(meta);
+
+            Paragraph coverDept = new Paragraph(safe(content.getDepartmentName()).toUpperCase(), times12Bold);
+            coverDept.setAlignment(Element.ALIGN_CENTER);
+            coverDept.setSpacingBefore(95);
+            doc.add(coverDept);
+
+            Paragraph coverCollege = new Paragraph(safe(content.getCollegeName()), times11);
+            coverCollege.setAlignment(Element.ALIGN_CENTER);
+            coverCollege.setSpacingBefore(4);
+            doc.add(coverCollege);
+
+            Paragraph coverYear = new Paragraph("Academic Year: " + safe(content.getAcademicYear()), times11);
+            coverYear.setAlignment(Element.ALIGN_CENTER);
+            coverYear.setSpacingBefore(6);
+            doc.add(coverYear);
 
             // 2. Certificate Page
             doc.newPage();
-            Paragraph certHead = new Paragraph("CERTIFICATE", h1Font);
-            certHead.setAlignment(Element.ALIGN_CENTER);
-            certHead.setSpacingBefore(60);
-            certHead.setSpacingAfter(30);
-            doc.add(certHead);
+            Paragraph cCollege = new Paragraph(safe(content.getCollegeShortName()), redCollege);
+            cCollege.setAlignment(Element.ALIGN_CENTER);
+            cCollege.setSpacingBefore(18);
+            cCollege.setSpacingAfter(56);
+            doc.add(cCollege);
 
-            Paragraph certBody = new Paragraph(safe(content.getCertificateText()), bodyFont);
-            certBody.setAlignment(Element.ALIGN_JUSTIFIED);
-            certBody.setLeading(18);
-            certBody.setSpacingAfter(90);
-            doc.add(certBody);
-            doc.add(buildPdfSignatureTable(content, bodyFont, mutedFont));
+            Paragraph cDept = new Paragraph(safe(content.getDepartmentName()).toUpperCase(), redDept);
+            cDept.setAlignment(Element.ALIGN_CENTER);
+            cDept.setSpacingAfter(56);
+            doc.add(cDept);
 
-            // 3. Table of Contents
-            List<ReportActivitySectionDto> pdfActivities = content.getActivities() == null
-                    ? List.of() : content.getActivities();
+            Paragraph cHead = new Paragraph("CERTIFICATE", emeraldHead);
+            cHead.setAlignment(Element.ALIGN_CENTER);
+            cHead.setSpacingAfter(40);
+            doc.add(cHead);
+
+            Paragraph cBody = new Paragraph(safe(content.getCertificateText()), times12);
+            cBody.setAlignment(Element.ALIGN_JUSTIFIED);
+            cBody.setLeading(22);
+            cBody.setSpacingAfter(120);
+            doc.add(cBody);
+
+            PdfPTable sig = new PdfPTable(2);
+            sig.setWidthPercentage(100);
+            sig.addCell(signatureCell(
+                    safeOr(content.getCoordinatorSignatoryTitle(), "Faculty Coordinator") + ": ____________",
+                    content.getCoordinatorSignatoryName(), times11));
+            sig.addCell(signatureCell(
+                    safeOr(content.getHodSignatoryTitle(), "Head of Department") + ": ____________",
+                    content.getHodSignatoryName(), times11));
+            doc.add(sig);
+
+            // 3. Acknowledgement Page
             doc.newPage();
-            doc.add(new Paragraph("Table of Contents", h1Font));
-            doc.add(new Paragraph(" "));
-            doc.add(new Paragraph("Certificate .............................................................. Page 2", bodyFont));
-            doc.add(new Paragraph("Table of Contents .................................................. Page 3", bodyFont));
-            doc.add(new Paragraph("Summary of Activities ............................................ Page 4", bodyFont));
-            int pNum = 5;
-            for (int i = 0; i < pdfActivities.size(); i++) {
-                ReportActivitySectionDto a = pdfActivities.get(i);
-                doc.add(new Paragraph((i + 1) + ". " + safe(a.getTitle()) + " — Page " + pNum++, bodyFont));
-            }
-            doc.add(new Paragraph("Consolidated Outcomes & Conclusion — Page " + pNum, bodyFont));
+            Paragraph ackHead = new Paragraph("ACKNOWLEDGEMENT", emeraldHead);
+            ackHead.setAlignment(Element.ALIGN_CENTER);
+            ackHead.setSpacingBefore(12);
+            ackHead.setSpacingAfter(34);
+            doc.add(ackHead);
 
-            // 4. Summary Table
+            for (String para : safe(content.getAcknowledgementText()).split("\\n\\n+")) {
+                if (!para.isBlank()) {
+                    Paragraph p = new Paragraph(para.trim(), times11);
+                    p.setAlignment(Element.ALIGN_JUSTIFIED);
+                    p.setLeading(19);
+                    p.setSpacingAfter(14);
+                    doc.add(p);
+                }
+            }
+
+            Paragraph ackSign = new Paragraph(
+                    safe(content.getPreparedBy()) + "\\n" + safe(content.getDepartmentName()),
+                    times11);
+            ackSign.setAlignment(Element.ALIGN_RIGHT);
+            ackSign.setSpacingBefore(56);
+            doc.add(ackSign);
+
+            // 4. Index (Table of Contents)
             doc.newPage();
-            doc.add(new Paragraph("Summary of Activities", h1Font));
-            doc.add(new Paragraph(" "));
-            PdfPTable table = new PdfPTable(new float[]{0.8f, 1.8f, 4.0f, 1.8f, 2.5f, 1.3f});
-            table.setWidthPercentage(100);
-            Font thFont = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 8.5f, Color.WHITE);
-            for (String h : new String[]{"#", "Date", "Activity Title", "Type", "Coordinator", "Count"}) {
-                PdfPCell c = new PdfPCell(new Phrase(h, thFont));
-                c.setBackgroundColor(NAVY);
-                c.setPadding(6);
-                table.addCell(c);
-            }
-            for (int i = 0; i < pdfActivities.size(); i++) {
-                ReportActivitySectionDto a = pdfActivities.get(i);
-                table.addCell(bodyCell(String.valueOf(i + 1), mutedFont));
-                table.addCell(bodyCell(a.getDate(), mutedFont));
-                table.addCell(bodyCell(a.getTitle(), bodyFont));
-                table.addCell(bodyCell(a.getType(), mutedFont));
-                table.addCell(bodyCell(a.getCoordinator(), mutedFont));
-                table.addCell(bodyCell(a.getParticipantCount() == null ? "0" : String.valueOf(a.getParticipantCount()), bodyFont));
-            }
-            doc.add(table);
+            Paragraph idxTitle = new Paragraph(safe(content.getReportTitle()).toUpperCase(), times14Bold);
+            idxTitle.setAlignment(Element.ALIGN_CENTER);
+            idxTitle.setSpacingAfter(6);
+            doc.add(idxTitle);
 
-            // 5. Activity-wise Details & Photos
-            for (int i = 0; i < pdfActivities.size(); i++) {
-                ReportActivitySectionDto a = pdfActivities.get(i);
+            if (content.getReportSubtitle() != null && !content.getReportSubtitle().isBlank()) {
+                Paragraph idxSub = new Paragraph(content.getReportSubtitle(), subBlue);
+                idxSub.setAlignment(Element.ALIGN_CENTER);
+                idxSub.setSpacingAfter(18);
+                doc.add(idxSub);
+            }
+
+            Paragraph idxHeading = new Paragraph("INDEX (TABLE OF CONTENTS)", times12Bold);
+            idxHeading.setSpacingAfter(12);
+            doc.add(idxHeading);
+
+            PdfPTable toc = new PdfPTable(new float[]{1.1f, 4.7f, 1.4f});
+            toc.setWidthPercentage(100);
+            addTocHeader(toc, "Sl. No.", times11Bold);
+            addTocHeader(toc, "Contents", times11Bold);
+            addTocHeader(toc, "Page No.", times11Bold);
+            addTocRow(toc, "1", "Abstract", "5", times11);
+            addTocRow(toc, "2", "Summary of Activities", "5", times11);
+            int curPage = 6;
+            for (int i = 0; i < activities.size(); i++) {
+                addTocRow(toc, "3." + (i + 1), safe(activities.get(i).getTitle()), String.valueOf(curPage++), times11);
+            }
+            addTocRow(toc, "4", "Consolidated Outcomes", String.valueOf(curPage), times11);
+            addTocRow(toc, "5", "Conclusion", String.valueOf(curPage), times11);
+            if (hasRefs) {
+                addTocRow(toc, "6", "References", String.valueOf(curPage), times11);
+            }
+            doc.add(toc);
+
+            // 5. Abstract & Summary of Activities
+            doc.newPage();
+            doc.add(new Paragraph("1. Abstract", times12Bold));
+            Paragraph abs = new Paragraph(safe(content.getAbstractText()), times11);
+            abs.setAlignment(Element.ALIGN_JUSTIFIED);
+            abs.setLeading(18);
+            abs.setSpacingBefore(6);
+            abs.setSpacingAfter(20);
+            doc.add(abs);
+
+            doc.add(new Paragraph("2. Summary of Activities", times12Bold));
+            PdfPTable sumTbl = new PdfPTable(new float[]{0.8f, 3.2f, 1.4f, 1.3f, 1.1f});
+            sumTbl.setWidthPercentage(100);
+            sumTbl.setSpacingBefore(8);
+            addTocHeader(sumTbl, "Sl.", times10Bold);
+            addTocHeader(sumTbl, "Activity Title", times10Bold);
+            addTocHeader(sumTbl, "Type", times10Bold);
+            addTocHeader(sumTbl, "Date", times10Bold);
+            addTocHeader(sumTbl, "Participants", times10Bold);
+            for (int i = 0; i < activities.size(); i++) {
+                ReportActivitySectionDto a = activities.get(i);
+                addSummaryRow(sumTbl,
+                        String.valueOf(i + 1),
+                        safe(a.getTitle()),
+                        safe(a.getType()),
+                        safe(a.getDate()),
+                        String.valueOf(a.getParticipantCount() == null ? 0 : a.getParticipantCount()),
+                        times10);
+            }
+            addSummaryRow(sumTbl, "", "Total (" + activities.size() + " activities)", "", "", String.valueOf(totalParticipants), times10Bold);
+            doc.add(sumTbl);
+
+            // 6. Activity-Wise Details
+            for (int i = 0; i < activities.size(); i++) {
+                ReportActivitySectionDto activity = activities.get(i);
                 doc.newPage();
-                doc.add(new Paragraph("ACTIVITY " + (i + 1) + "  ·  " + safe(a.getAccessionNo()), h2Font));
-                Paragraph actTitle = new Paragraph(safe(a.getTitle()), h1Font);
-                actTitle.setSpacingAfter(8);
-                doc.add(actTitle);
+                doc.add(new Paragraph("3." + (i + 1) + " " + safe(activity.getTitle()), times12Bold));
 
-                doc.add(new Paragraph(
-                        "Date: " + safe(a.getDate()) + "  |  Venue: " + safe(a.getVenue())
-                                + "  |  Participants: " + (a.getParticipantCount() == null ? 0 : a.getParticipantCount())
-                                + "\\nCoordinator: " + safe(a.getCoordinator())
-                                + "  |  Resource Person: " + safe(a.getResourcePerson()),
-                        mutedFont));
-                doc.add(new Paragraph(" "));
+                PdfPTable detailTbl = new PdfPTable(new float[]{2.1f, 4.4f});
+                detailTbl.setWidthPercentage(100);
+                detailTbl.setSpacingBefore(10);
+                detailTbl.setSpacingAfter(12);
+                addDetailRow(detailTbl, "Activity Type", safe(activity.getType()), times10Bold, times10);
+                addDetailRow(detailTbl, "Date", safe(activity.getDate()), times10Bold, times10);
+                addDetailRow(detailTbl, "Venue", safe(activity.getVenue()), times10Bold, times10);
+                addDetailRow(detailTbl, "Faculty Coordinator", safe(activity.getCoordinator()), times10Bold, times10);
+                addDetailRow(detailTbl, "Resource Person", safe(activity.getResourcePerson()), times10Bold, times10);
+                addDetailRow(detailTbl, "Participants", String.valueOf(activity.getParticipantCount() == null ? 0 : activity.getParticipantCount()), times10Bold, times10);
+                doc.add(detailTbl);
 
-                doc.add(new Paragraph("Objectives", h2Font));
-                doc.add(new Paragraph(safe(a.getObjectives()), bodyFont));
-                doc.add(new Paragraph(" "));
+                doc.add(new Paragraph("Objectives", times11Bold));
+                Paragraph obj = new Paragraph(safe(activity.getObjectives()), times11);
+                obj.setAlignment(Element.ALIGN_JUSTIFIED);
+                obj.setLeading(17);
+                obj.setSpacingAfter(10);
+                doc.add(obj);
 
-                doc.add(new Paragraph("Detailed Description", h2Font));
-                doc.add(new Paragraph(safe(a.getDescription()), bodyFont));
-                doc.add(new Paragraph(" "));
+                doc.add(new Paragraph("Description", times11Bold));
+                Paragraph desc = new Paragraph(safe(activity.getDescription()), times11);
+                desc.setAlignment(Element.ALIGN_JUSTIFIED);
+                desc.setLeading(17);
+                desc.setSpacingAfter(10);
+                doc.add(desc);
 
-                doc.add(new Paragraph("Outcomes", h2Font));
-                doc.add(new Paragraph(safe(a.getOutcomes()), bodyFont));
-                doc.add(new Paragraph(" "));
+                doc.add(new Paragraph("Outcomes", times11Bold));
+                Paragraph actOut = new Paragraph(safe(activity.getOutcomes()), times11);
+                actOut.setAlignment(Element.ALIGN_JUSTIFIED);
+                actOut.setLeading(17);
+                actOut.setSpacingAfter(10);
+                doc.add(actOut);
 
-                if (a.getPhotos() != null && !a.getPhotos().isEmpty()) {
-                    doc.add(new Paragraph("Photographic Evidence", h2Font));
-                    for (int pIdx = 0; pIdx < a.getPhotos().size(); pIdx++) {
-                        ReportPhotoCaptionDto ph = a.getPhotos().get(pIdx);
+                if (activity.getPhotos() != null && !activity.getPhotos().isEmpty()) {
+                    for (int pIdx = 0; pIdx < activity.getPhotos().size(); pIdx++) {
+                        ReportPhotoCaptionDto ph = activity.getPhotos().get(pIdx);
                         byte[] imgBytes = fetchPhotoBytesSafely(ph.getPublicUrl());
                         if (imgBytes != null) {
                             Image img = Image.getInstance(imgBytes);
-                            img.scaleToFit(360, 210);
-                            img.setSpacingBefore(6);
+                            img.scaleToFit(360, 200);
+                            img.setAlignment(Element.ALIGN_CENTER);
+                            img.setSpacingBefore(10);
                             doc.add(img);
                         }
                         Paragraph cap = new Paragraph(
-                                "Fig. " + (i + 1) + "." + (pIdx + 1) + " — " + safe(ph.getCaption()),
-                                captionFont);
-                        cap.setSpacingAfter(8);
+                                "Figure 3." + (i + 1) + "." + (pIdx + 1) + ": " + safe(ph.getCaption()), times10Italic);
+                        cap.setAlignment(Element.ALIGN_CENTER);
+                        cap.setSpacingAfter(10);
                         doc.add(cap);
                     }
                 }
             }
 
-            // 6. Consolidated Outcomes, Conclusion & Signatures
+            // 7. Consolidated Outcomes, Conclusion, References & Signatures
             doc.newPage();
-            doc.add(new Paragraph("Consolidated Outcomes", h1Font));
-            doc.add(new Paragraph(content.getOverallOutcomes(), bodyFont));
-            doc.add(new Paragraph(" "));
-            doc.add(new Paragraph("Conclusion", h1Font));
-            Paragraph concl = new Paragraph(content.getConclusion(), bodyFont);
-            concl.setSpacingAfter(70);
+            doc.add(new Paragraph("4. Consolidated Outcomes", times12Bold));
+            Paragraph outP = new Paragraph(safe(content.getOverallOutcomes()), times11);
+            outP.setAlignment(Element.ALIGN_JUSTIFIED);
+            outP.setLeading(18);
+            outP.setSpacingBefore(6);
+            outP.setSpacingAfter(18);
+            doc.add(outP);
+
+            doc.add(new Paragraph("5. Conclusion", times12Bold));
+            Paragraph concl = new Paragraph(safe(content.getConclusion()), times11);
+            concl.setAlignment(Element.ALIGN_JUSTIFIED);
+            concl.setLeading(18);
+            concl.setSpacingBefore(6);
+            concl.setSpacingAfter(18);
             doc.add(concl);
-            doc.add(buildPdfSignatureTable(content, bodyFont, mutedFont));
+
+            if (hasRefs) {
+                doc.add(new Paragraph("6. References", times12Bold));
+                Paragraph refs = new Paragraph(safe(content.getReferencesText()), times11);
+                refs.setLeading(18);
+                refs.setSpacingBefore(6);
+                refs.setSpacingAfter(28);
+                doc.add(refs);
+            }
+
+            PdfPTable finalSig = new PdfPTable(2);
+            finalSig.setWidthPercentage(100);
+            finalSig.setSpacingBefore(48);
+            finalSig.addCell(signatureCell(
+                    safeOr(content.getCoordinatorSignatoryTitle(), "Faculty Coordinator") + ": ____________",
+                    content.getCoordinatorSignatoryName(), times11));
+            finalSig.addCell(signatureCell(
+                    safeOr(content.getHodSignatoryTitle(), "Head of Department") + ": ____________",
+                    content.getHodSignatoryName(), times11));
+            doc.add(finalSig);
 
             doc.close();
             return out.toByteArray();
@@ -946,112 +1129,164 @@ public class ReportExportServiceImpl implements ReportExportService {
             throw new IllegalStateException("Final Word export is blocked until status is FINAL.");
         }
 
+        List<ReportActivitySectionDto> activities = content.getActivities() == null
+                ? List.of() : content.getActivities();
+        boolean hasRefs = content.getReferencesText() != null && !content.getReferencesText().isBlank();
+        int totalParticipants = activities.stream()
+                .mapToInt(a -> a.getParticipantCount() == null ? 0 : a.getParticipantCount())
+                .sum();
+        String periodText = "DATE_RANGE".equalsIgnoreCase(report.getScopeType())
+                ? report.getDateFrom() + " to " + report.getDateTo()
+                : (activities.isEmpty() ? safe(report.getDateFrom() == null ? "" : report.getDateFrom().toString())
+                        : safe(activities.get(0).getDate()));
+
         try (XWPFDocument doc = new XWPFDocument();
              ByteArrayOutputStream out = new ByteArrayOutputStream()) {
 
             CTSectPr sectPr = doc.getDocument().getBody().addNewSectPr();
-            XWPFHeaderFooterPolicy policy = new XWPFHeaderFooterPolicy(doc, sectPr);
+            CTPageBorders borders = sectPr.addNewPgBorders();
+            borders.setOffsetFrom(STPageBorderOffset.PAGE);
+            applyBorder(borders.addNewTop());
+            applyBorder(borders.addNewBottom());
+            applyBorder(borders.addNewLeft());
+            applyBorder(borders.addNewRight());
 
-            XWPFHeader header = policy.createHeader(XWPFHeaderFooterPolicy.DEFAULT);
-            XWPFRun hRun = header.createParagraph().createRun();
-            hRun.setText(content.getDepartmentName() + "  ·  " + content.getAcademicYear());
-            hRun.setFontFamily("Calibri");
-            hRun.setFontSize(9);
-
-            XWPFFooter footer = policy.createFooter(XWPFHeaderFooterPolicy.DEFAULT);
-            XWPFParagraph fPara = footer.createParagraph();
-            fPara.setAlignment(ParagraphAlignment.RIGHT);
-            XWPFRun fRun = fPara.createRun();
-            fRun.setText("Ref: " + report.getReportCode() + " (v" + report.getCurrentVersion() + ")  |  Page ");
-            fRun.setFontSize(9);
-            fPara.getCTP().addNewFldSimple().setInstr("PAGE");
-            XWPFRun ofRun = fPara.createRun();
-            ofRun.setText(" of ");
-            ofRun.setFontSize(9);
-            fPara.getCTP().addNewFldSimple().setInstr("NUMPAGES");
-
-            // Cover Page
-            addHeading(doc, content.getCollegeName().toUpperCase(), 16, ParagraphAlignment.CENTER);
-            addParagraph(doc, content.getDepartmentName(), 12, ParagraphAlignment.CENTER, false);
-            addHeading(doc, content.getReportTitle(), 24, ParagraphAlignment.CENTER);
-            addParagraph(doc, "Academic Year: " + content.getAcademicYear(), 11, ParagraphAlignment.CENTER, false);
-            addParagraph(doc, "Submitted by: " + content.getPreparedBy(), 12, ParagraphAlignment.CENTER, true);
+            // 1. Cover Page
+            addSerifParagraph(doc, safe(content.getUniversityName()), 12, false, ParagraphAlignment.CENTER, "111827", 240);
+            addSerifParagraph(doc, "DEPARTMENT ACTIVITY REPORT", 12, true, ParagraphAlignment.CENTER, "111827", 120);
+            if (content.getReportSubtitle() != null && !content.getReportSubtitle().isBlank()) {
+                addSerifParagraph(doc, content.getReportSubtitle(), 11, false, ParagraphAlignment.CENTER, "111827", 160);
+            }
+            addSerifParagraph(doc, safe(content.getReportTitle()), 16, true, ParagraphAlignment.CENTER, "111827", 200);
+            addSerifParagraph(doc, "Reporting Period: " + periodText, 11, false, ParagraphAlignment.CENTER, "111827", 80);
+            addSerifParagraph(doc, "Reference Code: " + safe(report.getReportCode()), 10, false, ParagraphAlignment.CENTER, "4B5563", 320);
+            addSerifParagraph(doc, "PREPARED BY : " + safe(content.getPreparedBy()).toUpperCase(), 11, false, ParagraphAlignment.CENTER, "111827", 80);
+            addSerifParagraph(doc, "COORDINATOR : " + safe(content.getCoordinatorSignatoryName()), 11, false, ParagraphAlignment.CENTER, "111827", 80);
+            addSerifParagraph(doc, "TOTAL ACTIVITIES : " + activities.size() + " (" + totalParticipants + " Participants)", 11, false, ParagraphAlignment.CENTER, "111827", 420);
+            addSerifParagraph(doc, safe(content.getDepartmentName()).toUpperCase(), 12, true, ParagraphAlignment.CENTER, "111827", 80);
+            addSerifParagraph(doc, safe(content.getCollegeName()), 11, false, ParagraphAlignment.CENTER, "111827", 80);
+            addSerifParagraph(doc, "Academic Year: " + safe(content.getAcademicYear()), 11, false, ParagraphAlignment.CENTER, "111827", 120);
             doc.createParagraph().setPageBreak(true);
 
-            // Certificate Page
-            addHeading(doc, "CERTIFICATE", 18, ParagraphAlignment.CENTER);
-            addParagraph(doc, content.getCertificateText(), 11, ParagraphAlignment.BOTH, false);
+            // 2. Certificate Page
+            addSerifParagraph(doc, safe(content.getCollegeShortName()), 13, true, ParagraphAlignment.CENTER, "A51C30", 360);
+            addSerifParagraph(doc, safe(content.getDepartmentName()).toUpperCase(), 12, true, ParagraphAlignment.CENTER, "A51C30", 360);
+            addSerifParagraph(doc, "CERTIFICATE", 14, true, ParagraphAlignment.CENTER, "166534", 320);
+            addSerifParagraph(doc, safe(content.getCertificateText()), 12, false, ParagraphAlignment.BOTH, "111827", 600);
             addWordSignatures(doc, content);
             doc.createParagraph().setPageBreak(true);
 
-            // Summary Table
-            addHeading(doc, "Summary of Activities", 16, ParagraphAlignment.LEFT);
-            XWPFTable table = doc.createTable();
-            XWPFTableRow head = table.getRow(0);
-            head.getCell(0).setText("#");
-            head.addNewTableCell().setText("Date");
-            head.addNewTableCell().setText("Title");
-            head.addNewTableCell().setText("Type");
-            head.addNewTableCell().setText("Coordinator");
-            head.addNewTableCell().setText("Count");
-
-            List<ReportActivitySectionDto> activities = content.getActivities() == null
-                    ? List.of() : content.getActivities();
-            for (int i = 0; i < activities.size(); i++) {
-                ReportActivitySectionDto a = activities.get(i);
-                XWPFTableRow row = table.createRow();
-                row.getCell(0).setText(String.valueOf(i + 1));
-                row.getCell(1).setText(safe(a.getDate()));
-                row.getCell(2).setText(safe(a.getTitle()));
-                row.getCell(3).setText(safe(a.getType()));
-                row.getCell(4).setText(safe(a.getCoordinator()));
-                row.getCell(5).setText(a.getParticipantCount() == null ? "0" : String.valueOf(a.getParticipantCount()));
+            // 3. Acknowledgement Page
+            addSerifParagraph(doc, "ACKNOWLEDGEMENT", 14, true, ParagraphAlignment.CENTER, "166534", 320);
+            for (String para : safe(content.getAcknowledgementText()).split("\\n\\n+")) {
+                if (!para.isBlank()) {
+                    addSerifParagraph(doc, para.trim(), 11, false, ParagraphAlignment.BOTH, "111827", 180);
+                }
             }
+            addSerifParagraph(doc, safe(content.getPreparedBy()), 11, false, ParagraphAlignment.RIGHT, "111827", 40);
+            addSerifParagraph(doc, safe(content.getDepartmentName()), 11, false, ParagraphAlignment.RIGHT, "111827", 120);
+            doc.createParagraph().setPageBreak(true);
 
-            // Activity-wise details
+            // 4. Index
+            addSerifParagraph(doc, safe(content.getReportTitle()).toUpperCase(), 14, true, ParagraphAlignment.CENTER, "111827", 100);
+            addSerifParagraph(doc, "INDEX (TABLE OF CONTENTS)", 12, true, ParagraphAlignment.LEFT, "111827", 160);
+            XWPFTable toc = doc.createTable();
+            XWPFTableRow head = toc.getRow(0);
+            head.getCell(0).setText("Sl. No.");
+            head.addNewTableCell().setText("Contents");
+            head.addNewTableCell().setText("Page No.");
+            addWordRow(toc, "1", "Abstract", "5");
+            addWordRow(toc, "2", "Summary of Activities", "5");
+            int curPage = 6;
+            for (int i = 0; i < activities.size(); i++) {
+                addWordRow(toc, "3." + (i + 1), safe(activities.get(i).getTitle()), String.valueOf(curPage++));
+            }
+            addWordRow(toc, "4", "Consolidated Outcomes", String.valueOf(curPage));
+            addWordRow(toc, "5", "Conclusion", String.valueOf(curPage));
+            if (hasRefs) {
+                addWordRow(toc, "6", "References", String.valueOf(curPage));
+            }
+            doc.createParagraph().setPageBreak(true);
+
+            // 5. Abstract & Summary Table
+            addSerifParagraph(doc, "1. Abstract", 12, true, ParagraphAlignment.LEFT, "111827", 120);
+            addSerifParagraph(doc, safe(content.getAbstractText()), 11, false, ParagraphAlignment.BOTH, "111827", 240);
+            addSerifParagraph(doc, "2. Summary of Activities", 12, true, ParagraphAlignment.LEFT, "111827", 120);
+            XWPFTable sum = doc.createTable();
+            XWPFTableRow sHead = sum.getRow(0);
+            sHead.getCell(0).setText("Sl.");
+            sHead.addNewTableCell().setText("Activity Title");
+            sHead.addNewTableCell().setText("Type");
+            sHead.addNewTableCell().setText("Date");
+            sHead.addNewTableCell().setText("Participants");
             for (int i = 0; i < activities.size(); i++) {
                 ReportActivitySectionDto a = activities.get(i);
-                doc.createParagraph().setPageBreak(true);
-                addHeading(doc, (i + 1) + ". " + safe(a.getTitle()), 15, ParagraphAlignment.LEFT);
-                addParagraph(doc,
-                        "Date: " + safe(a.getDate()) + " | Venue: " + safe(a.getVenue())
-                                + " | Participants: " + (a.getParticipantCount() == null ? 0 : a.getParticipantCount()),
-                        10, ParagraphAlignment.LEFT, false);
-                addHeading(doc, "Objectives", 12, ParagraphAlignment.LEFT);
-                addParagraph(doc, safe(a.getObjectives()), 11, ParagraphAlignment.BOTH, false);
-                addHeading(doc, "Detailed Description", 12, ParagraphAlignment.LEFT);
-                addParagraph(doc, safe(a.getDescription()), 11, ParagraphAlignment.BOTH, false);
-                addHeading(doc, "Outcomes", 12, ParagraphAlignment.LEFT);
-                addParagraph(doc, safe(a.getOutcomes()), 11, ParagraphAlignment.BOTH, false);
+                XWPFTableRow sr = sum.createRow();
+                sr.getCell(0).setText(String.valueOf(i + 1));
+                sr.getCell(1).setText(safe(a.getTitle()));
+                sr.getCell(2).setText(safe(a.getType()));
+                sr.getCell(3).setText(safe(a.getDate()));
+                sr.getCell(4).setText(String.valueOf(a.getParticipantCount() == null ? 0 : a.getParticipantCount()));
+            }
+            XWPFTableRow tot = sum.createRow();
+            tot.getCell(0).setText("");
+            tot.getCell(1).setText("Total (" + activities.size() + " activities)");
+            tot.getCell(2).setText("");
+            tot.getCell(3).setText("");
+            tot.getCell(4).setText(String.valueOf(totalParticipants));
 
-                if (a.getPhotos() != null) {
-                    for (int pIdx = 0; pIdx < a.getPhotos().size(); pIdx++) {
-                        ReportPhotoCaptionDto ph = a.getPhotos().get(pIdx);
+            // 6. Activity-Wise Details
+            for (int i = 0; i < activities.size(); i++) {
+                ReportActivitySectionDto activity = activities.get(i);
+                doc.createParagraph().setPageBreak(true);
+                addSerifParagraph(doc, "3." + (i + 1) + " " + safe(activity.getTitle()), 12, true, ParagraphAlignment.LEFT, "111827", 140);
+                XWPFTable tbl = doc.createTable();
+                tbl.getRow(0).getCell(0).setText("Activity Type");
+                tbl.getRow(0).addNewTableCell().setText(safe(activity.getType()));
+                addWordPair(tbl, "Date", safe(activity.getDate()));
+                addWordPair(tbl, "Venue", safe(activity.getVenue()));
+                addWordPair(tbl, "Faculty Coordinator", safe(activity.getCoordinator()));
+                addWordPair(tbl, "Resource Person", safe(activity.getResourcePerson()));
+                addWordPair(tbl, "Participants", String.valueOf(activity.getParticipantCount() == null ? 0 : activity.getParticipantCount()));
+                addSerifParagraph(doc, "Objectives", 11, true, ParagraphAlignment.LEFT, "111827", 60);
+                addSerifParagraph(doc, safe(activity.getObjectives()), 11, false, ParagraphAlignment.BOTH, "111827", 140);
+                addSerifParagraph(doc, "Description", 11, true, ParagraphAlignment.LEFT, "111827", 60);
+                addSerifParagraph(doc, safe(activity.getDescription()), 11, false, ParagraphAlignment.BOTH, "111827", 140);
+                addSerifParagraph(doc, "Outcomes", 11, true, ParagraphAlignment.LEFT, "111827", 60);
+                addSerifParagraph(doc, safe(activity.getOutcomes()), 11, false, ParagraphAlignment.BOTH, "111827", 140);
+                if (activity.getPhotos() != null) {
+                    for (int pIdx = 0; pIdx < activity.getPhotos().size(); pIdx++) {
+                        ReportPhotoCaptionDto ph = activity.getPhotos().get(pIdx);
                         byte[] imgBytes = fetchPhotoBytesSafely(ph.getPublicUrl());
                         if (imgBytes != null) {
                             int picType = detectWordPictureType(imgBytes);
                             if (picType != -1) {
                                 XWPFParagraph imgPara = doc.createParagraph();
+                                imgPara.setAlignment(ParagraphAlignment.CENTER);
                                 imgPara.createRun().addPicture(
                                         new ByteArrayInputStream(imgBytes),
                                         picType,
                                         safe(ph.getFileName()),
-                                        Units.toEMU(380),
-                                        Units.toEMU(240));
+                                        Units.toEMU(360),
+                                        Units.toEMU(200));
                             }
                         }
-                        addParagraph(doc, "Fig. " + (i + 1) + "." + (pIdx + 1) + " — " + safe(ph.getCaption()),
-                                9, ParagraphAlignment.LEFT, false);
+                        addSerifParagraph(doc, "Figure 3." + (i + 1) + "." + (pIdx + 1) + ": " + safe(ph.getCaption()),
+                                10, false, ParagraphAlignment.CENTER, "111827", 120);
                     }
                 }
             }
 
-            // Final page
+            // 7. Consolidated Outcomes, Conclusion, References & Signatures
             doc.createParagraph().setPageBreak(true);
-            addHeading(doc, "Consolidated Outcomes", 16, ParagraphAlignment.LEFT);
-            addParagraph(doc, content.getOverallOutcomes(), 11, ParagraphAlignment.BOTH, false);
-            addHeading(doc, "Conclusion", 16, ParagraphAlignment.LEFT);
-            addParagraph(doc, content.getConclusion(), 11, ParagraphAlignment.BOTH, false);
+            addSerifParagraph(doc, "4. Consolidated Outcomes", 12, true, ParagraphAlignment.LEFT, "111827", 120);
+            addSerifParagraph(doc, safe(content.getOverallOutcomes()), 11, false, ParagraphAlignment.BOTH, "111827", 240);
+            addSerifParagraph(doc, "5. Conclusion", 12, true, ParagraphAlignment.LEFT, "111827", 120);
+            addSerifParagraph(doc, safe(content.getConclusion()), 11, false, ParagraphAlignment.BOTH, "111827", 240);
+            if (hasRefs) {
+                addSerifParagraph(doc, "6. References", 12, true, ParagraphAlignment.LEFT, "111827", 120);
+                addSerifParagraph(doc, safe(content.getReferencesText()), 11, false, ParagraphAlignment.LEFT, "111827", 240);
+            }
             addWordSignatures(doc, content);
 
             doc.write(out);
@@ -1061,68 +1296,116 @@ public class ReportExportServiceImpl implements ReportExportService {
         }
     }
 
-    private PdfPCell bodyCell(String text, Font font) {
-        PdfPCell cell = new PdfPCell(new Phrase(text == null ? "" : text, font));
-        cell.setPadding(5);
-        return cell;
+    private void applyBorder(CTBorder border) {
+        border.setVal(STBorder.SINGLE);
+        border.setSz(BigInteger.valueOf(6));
+        border.setSpace(BigInteger.valueOf(18));
+        border.setColor("5A5A5A");
     }
 
-    private PdfPTable buildPdfSignatureTable(ReportContentDto content, Font bold, Font muted) {
-        PdfPTable sig = new PdfPTable(2);
-        sig.setWidthPercentage(100);
-        sig.addCell(signatureCell(content.getCoordinatorSignatoryName(), content.getCoordinatorSignatoryTitle(), bold, muted));
-        sig.addCell(signatureCell(content.getHodSignatoryName(), content.getHodSignatoryTitle(), bold, muted));
-        return sig;
+    private void addCoverMetaRow(PdfPTable table, String label, String value, Font font) {
+        PdfPCell c1 = new PdfPCell(new Phrase(label, font));
+        c1.setBorder(Rectangle.NO_BORDER);
+        c1.setPaddingBottom(8);
+        PdfPCell c2 = new PdfPCell(new Phrase(value, font));
+        c2.setBorder(Rectangle.NO_BORDER);
+        c2.setPaddingBottom(8);
+        table.addCell(c1);
+        table.addCell(c2);
     }
 
-    private PdfPCell signatureCell(String name, String title, Font bold, Font muted) {
+    private void addTocHeader(PdfPTable table, String text, Font font) {
+        PdfPCell cell = new PdfPCell(new Phrase(text, font));
+        cell.setBackgroundColor(HEADER_FILL);
+        cell.setBorderColor(BORDER_INK);
+        cell.setPadding(6);
+        table.addCell(cell);
+    }
+
+    private void addTocRow(PdfPTable table, String sl, String title, String page, Font font) {
+        for (String val : new String[]{sl, title, page}) {
+            PdfPCell cell = new PdfPCell(new Phrase(val, font));
+            cell.setBorderColor(BORDER_INK);
+            cell.setPadding(6);
+            table.addCell(cell);
+        }
+    }
+
+    private void addSummaryRow(PdfPTable table, String sl, String title, String type, String date, String count, Font font) {
+        for (String val : new String[]{sl, title, type, date, count}) {
+            PdfPCell cell = new PdfPCell(new Phrase(val, font));
+            cell.setBorderColor(BORDER_INK);
+            cell.setPadding(5);
+            table.addCell(cell);
+        }
+    }
+
+    private void addDetailRow(PdfPTable table, String key, String val, Font keyFont, Font valFont) {
+        PdfPCell k = new PdfPCell(new Phrase(key, keyFont));
+        k.setBackgroundColor(HEADER_FILL);
+        k.setBorderColor(BORDER_INK);
+        k.setPadding(6);
+        PdfPCell v = new PdfPCell(new Phrase(val, valFont));
+        v.setBorderColor(BORDER_INK);
+        v.setPadding(6);
+        table.addCell(k);
+        table.addCell(v);
+    }
+
+    private PdfPCell signatureCell(String heading, String name, Font font) {
         PdfPCell c = new PdfPCell();
         c.setBorder(Rectangle.NO_BORDER);
-        Paragraph p = new Paragraph("__________________________\\n" + name + "\\n" + title, muted);
-        p.setAlignment(Element.ALIGN_CENTER);
-        c.addElement(p);
+        c.addElement(new Paragraph(heading, font));
+        Paragraph n = new Paragraph(safe(name), font);
+        n.setSpacingBefore(6);
+        c.addElement(n);
         return c;
     }
 
-    private void addHeading(XWPFDocument doc, String text, int size, ParagraphAlignment align) {
+    private void addSerifParagraph(XWPFDocument doc, String text, int size, boolean bold,
+                                   ParagraphAlignment align, String hexColor, int spacingAfter) {
         XWPFParagraph p = doc.createParagraph();
         p.setAlignment(align);
-        XWPFRun r = p.createRun();
-        r.setText(text);
-        r.setBold(true);
-        r.setFontFamily("Georgia");
-        r.setFontSize(size);
-        r.setColor("1E3A8A");
-    }
-
-    private void addParagraph(XWPFDocument doc, String text, int size, ParagraphAlignment align, boolean pageBreakAfter) {
-        XWPFParagraph p = doc.createParagraph();
-        p.setAlignment(align);
+        p.setSpacingAfter(spacingAfter);
         XWPFRun r = p.createRun();
         r.setText(text == null ? "" : text);
-        r.setFontFamily("Calibri");
+        r.setBold(bold);
+        r.setFontFamily("Times New Roman");
         r.setFontSize(size);
-        if (pageBreakAfter) {
-            p.setSpacingAfter(200);
-        }
+        r.setColor(hexColor);
+    }
+
+    private void addWordRow(XWPFTable table, String c1, String c2, String c3) {
+        XWPFTableRow row = table.createRow();
+        row.getCell(0).setText(c1);
+        row.getCell(1).setText(c2);
+        row.getCell(2).setText(c3);
+    }
+
+    private void addWordPair(XWPFTable table, String key, String val) {
+        XWPFTableRow row = table.createRow();
+        row.getCell(0).setText(key);
+        row.getCell(1).setText(val);
     }
 
     private void addWordSignatures(XWPFDocument doc, ReportContentDto content) {
         XWPFTable sig = doc.createTable(1, 2);
         sig.getRow(0).getCell(0).setText(
-                "____________________\\n" + content.getCoordinatorSignatoryName() + "\\n" + content.getCoordinatorSignatoryTitle());
+                safeOr(content.getCoordinatorSignatoryTitle(), "Faculty Coordinator") + ": ____________\\n" + safe(content.getCoordinatorSignatoryName()));
         sig.getRow(0).getCell(1).setText(
-                "____________________\\n" + content.getHodSignatoryName() + "\\n" + content.getHodSignatoryTitle());
+                safeOr(content.getHodSignatoryTitle(), "Head of Department") + ": ____________\\n" + safe(content.getHodSignatoryName()));
     }
 
     private String safe(String value) {
         return value == null ? "" : value;
     }
 
+    private String safeOr(String value, String fallback) {
+        return (value == null || value.isBlank()) ? fallback : value;
+    }
+
     private int detectWordPictureType(byte[] data) {
-        if (data.length < 4) {
-            return -1;
-        }
+        if (data.length < 4) return -1;
         if ((data[0] & 0xFF) == 0x89 && data[1] == 'P' && data[2] == 'N' && data[3] == 'G') {
             return XWPFDocument.PICTURE_TYPE_PNG;
         }
@@ -1134,9 +1417,7 @@ public class ReportExportServiceImpl implements ReportExportService {
 
     private byte[] fetchPhotoBytesSafely(String url) {
         try {
-            if (url == null || url.isBlank()) {
-                return null;
-            }
+            if (url == null || url.isBlank()) return null;
             URI target = URI.create(url.trim());
             URI allowed = URI.create(supabaseProperties.normalizedBaseUrl());
             if (!"https".equalsIgnoreCase(target.getScheme())
@@ -1152,64 +1433,41 @@ public class ReportExportServiceImpl implements ReportExportService {
                     .GET()
                     .build();
             HttpResponse<byte[]> resp = httpClient.send(req, HttpResponse.BodyHandlers.ofByteArray());
-            if (resp.statusCode() != 200 || resp.body().length > 4_194_304) {
-                return null;
-            }
+            if (resp.statusCode() != 200 || resp.body().length > 4_194_304) return null;
             return resp.body();
         } catch (Exception ignored) {
             return null;
         }
     }
 
-    private static class AcademicPageEvents extends PdfPageEventHelper {
-        private final Report report;
-        private final ReportContentDto content;
-        private PdfTemplate totalPages;
-        private Font hfFont;
-
-        AcademicPageEvents(Report report, ReportContentDto content) {
-            this.report = report;
-            this.content = content;
-        }
+    private static class BorderedPageNumberEvent extends PdfPageEventHelper {
+        private Font pageFont;
 
         @Override
         public void onOpenDocument(PdfWriter writer, Document document) {
-            totalPages = writer.getDirectContent().createTemplate(30, 12);
-            hfFont = FontFactory.getFont(FontFactory.HELVETICA, 8, MUTED);
+            pageFont = FontFactory.getFont(FontFactory.TIMES_ROMAN, 10, INK);
         }
 
         @Override
         public void onEndPage(PdfWriter writer, Document document) {
-            if (writer.getPageNumber() == 1) return;
             PdfContentByte cb = writer.getDirectContent();
-            ColumnText.showTextAligned(
-                    cb,
-                    Element.ALIGN_LEFT,
-                    new Phrase((content.getDepartmentName() == null ? "" : content.getDepartmentName())
-                            + "  ·  " + (content.getAcademicYear() == null ? "" : content.getAcademicYear()), hfFont),
-                    document.leftMargin(),
-                    document.top() + 20,
-                    0);
-            String label = "Ref: " + report.getReportCode() + "  |  Page " + writer.getPageNumber() + " of ";
-            ColumnText.showTextAligned(
-                    cb,
-                    Element.ALIGN_RIGHT,
-                    new Phrase(label, hfFont),
-                    document.right() - 18,
-                    document.bottom() - 20,
-                    0);
-            cb.addTemplate(totalPages, document.right() - 16, document.bottom() - 20);
-        }
+            float inset = 34f;
+            Rectangle rect = new Rectangle(
+                    inset,
+                    inset,
+                    document.getPageSize().getWidth() - inset,
+                    document.getPageSize().getHeight() - inset);
+            rect.setBorder(Rectangle.BOX);
+            rect.setBorderWidth(0.9f);
+            rect.setBorderColor(BORDER_INK);
+            cb.rectangle(rect);
 
-        @Override
-        public void onCloseDocument(PdfWriter writer, Document document) {
-            int total = Math.max(1, writer.getPageNumber() - 1);
             ColumnText.showTextAligned(
-                    totalPages,
-                    Element.ALIGN_LEFT,
-                    new Phrase(String.valueOf(total), hfFont),
-                    0,
-                    0,
+                    cb,
+                    Element.ALIGN_CENTER,
+                    new Phrase(String.valueOf(writer.getPageNumber()), pageFont),
+                    document.getPageSize().getWidth() / 2f,
+                    inset + 12f,
                     0);
         }
     }
@@ -1284,6 +1542,16 @@ import java.util.stream.Collectors;
 @Service
 public class ReportServiceImpl implements ReportService {
 
+    public static final String FIXED_UNIVERSITY_NAME =
+            "VISVESVARAYA TECHNOLOGICAL UNIVERSITY, JNANA SANGAMA, BELAGAVI, KARNATAKA";
+    public static final String FIXED_COLLEGE_NAME =
+            "B.L.D.E. Association's VACHANA PITAMAHA DR. P. G. HALAKATTI COLLEGE OF ENGINEERING AND TECHNOLOGY, VIJAYAPURA – 586103";
+    public static final String FIXED_COLLEGE_SHORT_NAME =
+            "BLDEA's V. P. Dr. P. G. Halakatti College of Engineering and Technology, Vijayapura";
+    public static final String FIXED_PRINCIPAL_NAME = "Dr. Manjunath P.";
+    public static final String DEFAULT_DEPARTMENT_NAME = "DEPARTMENT OF CSE (AI & ML)";
+    public static final String DEFAULT_HOD_NAME = "Dr. Sumangala Biradar";
+
     private final ReportRepository reportRepository;
     private final ReportVersionRepository versionRepository;
     private final ActivityRepository activityRepository;
@@ -1316,7 +1584,13 @@ public class ReportServiceImpl implements ReportService {
     @Override
     public ReportContentDto parseContent(Report report) {
         try {
-            return objectMapper.readValue(report.getContentJson(), ReportContentDto.class);
+            ReportContentDto content = objectMapper.readValue(report.getContentJson(), ReportContentDto.class);
+            // Enforce locked institutional fields on read as well
+            content.setUniversityName(FIXED_UNIVERSITY_NAME);
+            content.setCollegeName(FIXED_COLLEGE_NAME);
+            content.setCollegeShortName(FIXED_COLLEGE_SHORT_NAME);
+            content.setPrincipalName(FIXED_PRINCIPAL_NAME);
+            return content;
         } catch (JsonProcessingException ex) {
             throw new IllegalStateException("Could not parse saved report content.", ex);
         }
@@ -1325,51 +1599,67 @@ public class ReportServiceImpl implements ReportService {
     @Override
     @Transactional
     public Report generateDraft(ReportGenerateDto dto, String username) {
+        String scope = "SINGLE_ACTIVITY".equalsIgnoreCase(dto.getScopeType()) ? "SINGLE_ACTIVITY" : "DATE_RANGE";
         List<Activity> selected;
-        LocalDate from = dto.getDateFrom();
-        LocalDate to = dto.getDateTo();
+        LocalDate fromDate;
+        LocalDate toDate;
+        Long singleActivityId = null;
 
-        if ("SINGLE_ACTIVITY".equalsIgnoreCase(dto.getScopeType())) {
+        if ("SINGLE_ACTIVITY".equals(scope)) {
+            if (dto.getActivityId() == null) {
+                throw new IllegalArgumentException("Please select an activity for a single-activity report.");
+            }
             Activity act = activityRepository.findByIdWithPhotos(dto.getActivityId())
                     .orElseThrow(() -> new ResourceNotFoundException("Selected activity not found."));
             selected = List.of(act);
-            from = act.getActivityDate();
-            to = act.getActivityDate();
+            fromDate = act.getActivityDate();
+            toDate = act.getActivityDate();
+            singleActivityId = act.getId();
         } else {
-            if (from == null || to == null || from.isAfter(to)) {
-                throw new IllegalArgumentException("Provide a valid start and end date range.");
+            if (dto.getDateFrom() == null || dto.getDateTo() == null) {
+                throw new IllegalArgumentException("Please choose both From Date and To Date.");
             }
-            LocalDate start = from;
-            LocalDate end = to;
-            selected = activityRepository.searchActivities("", null).stream()
-                    .filter(a -> !a.getActivityDate().isBefore(start) && !a.getActivityDate().isAfter(end))
+            if (dto.getDateFrom().isAfter(dto.getDateTo())) {
+                throw new IllegalArgumentException("From Date cannot be after To Date.");
+            }
+            fromDate = dto.getDateFrom();
+            toDate = dto.getDateTo();
+            selected = activityRepository.search("", null).stream()
+                    .filter(a -> !a.getActivityDate().isBefore(fromDate) && !a.getActivityDate().isAfter(toDate))
                     .sorted(Comparator.comparing(Activity::getActivityDate))
-                    .toList();
+                    .map(a -> activityRepository.findByIdWithPhotos(a.getId()).orElse(a))
+                    .collect(Collectors.toList());
             if (selected.isEmpty()) {
-                throw new IllegalArgumentException("No activities found between " + start + " and " + end + ".");
+                throw new IllegalArgumentException("No activities found between " + fromDate + " and " + toDate + ".");
             }
         }
 
-        ReportContentDto content = buildInitialContent(selected, dto);
+        String dept = (dto.getDepartmentName() == null || dto.getDepartmentName().isBlank())
+                ? DEFAULT_DEPARTMENT_NAME
+                : dto.getDepartmentName().trim();
+        String academicYear = (dto.getAcademicYear() == null || dto.getAcademicYear().isBlank())
+                ? "2026 – 2027"
+                : dto.getAcademicYear().trim();
+
+        ReportContentDto content = buildInitialContent(selected, scope, fromDate, toDate, dto, dept, academicYear);
         String json = writeJson(content);
-        String yearPrefix = dto.getAcademicYear().trim();
-        yearPrefix = yearPrefix.substring(0, Math.min(4, yearPrefix.length()));
+        String yearPrefix = academicYear.substring(0, Math.min(4, academicYear.length()));
         String uniqueSuffix = UUID.randomUUID().toString().replace("-", "").substring(0, 6).toUpperCase();
-        String code = String.format("RPT-CSE-%s-%s", yearPrefix, uniqueSuffix);
+        String code = String.format("RPT-BLDEA-%s-%s", yearPrefix, uniqueSuffix);
 
         Report report = new Report(
                 code,
-                dto.getScopeType(),
-                from,
-                to,
-                dto.getActivityId(),
-                dto.getReportTitle().trim(),
-                dto.getCollegeName().trim(),
-                dto.getDepartmentName().trim(),
-                dto.getAcademicYear().trim(),
+                scope,
+                fromDate,
+                toDate,
+                singleActivityId,
+                content.getReportTitle(),
+                FIXED_COLLEGE_NAME,
+                dept,
+                academicYear,
                 dto.getPreparedBy().trim(),
                 json);
-        report.addVersion(new ReportVersion(1, ReportStatus.DRAFT, username, "Initial generated draft.", json));
+        report.addVersion(new ReportVersion(1, ReportStatus.DRAFT, username, "Initial department report draft.", json));
         return reportRepository.save(report);
     }
 
@@ -1379,13 +1669,17 @@ public class ReportServiceImpl implements ReportService {
         Report report = findById(id);
         ReportContentDto merged = parseContent(report);
 
-        // Merge only editable fields so activities, photos, and metadata are never wiped
+        // Lock University, College, and Principal
+        merged.setUniversityName(FIXED_UNIVERSITY_NAME);
+        merged.setCollegeName(FIXED_COLLEGE_NAME);
+        merged.setCollegeShortName(FIXED_COLLEGE_SHORT_NAME);
+        merged.setPrincipalName(FIXED_PRINCIPAL_NAME);
+
+        // Merge editable fields (including Department Name and HOD Name)
         if (incoming.getReportTitle() != null && !incoming.getReportTitle().isBlank()) {
             merged.setReportTitle(incoming.getReportTitle().trim());
         }
-        if (incoming.getCollegeName() != null && !incoming.getCollegeName().isBlank()) {
-            merged.setCollegeName(incoming.getCollegeName().trim());
-        }
+        if (incoming.getReportSubtitle() != null) merged.setReportSubtitle(incoming.getReportSubtitle().trim());
         if (incoming.getDepartmentName() != null && !incoming.getDepartmentName().isBlank()) {
             merged.setDepartmentName(incoming.getDepartmentName().trim());
         }
@@ -1395,9 +1689,13 @@ public class ReportServiceImpl implements ReportService {
         if (incoming.getPreparedBy() != null && !incoming.getPreparedBy().isBlank()) {
             merged.setPreparedBy(incoming.getPreparedBy().trim());
         }
+        if (incoming.getUsn() != null) merged.setUsn(incoming.getUsn().trim());
         if (incoming.getCertificateText() != null) merged.setCertificateText(incoming.getCertificateText());
+        if (incoming.getAcknowledgementText() != null) merged.setAcknowledgementText(incoming.getAcknowledgementText());
+        if (incoming.getAbstractText() != null) merged.setAbstractText(incoming.getAbstractText());
         if (incoming.getOverallOutcomes() != null) merged.setOverallOutcomes(incoming.getOverallOutcomes());
         if (incoming.getConclusion() != null) merged.setConclusion(incoming.getConclusion());
+        if (incoming.getReferencesText() != null) merged.setReferencesText(incoming.getReferencesText());
         if (incoming.getCoordinatorSignatoryName() != null && !incoming.getCoordinatorSignatoryName().isBlank()) {
             merged.setCoordinatorSignatoryName(incoming.getCoordinatorSignatoryName().trim());
         }
@@ -1462,50 +1760,81 @@ public class ReportServiceImpl implements ReportService {
         return reportRepository.save(report);
     }
 
-    private ReportContentDto buildInitialContent(List<Activity> activities, ReportGenerateDto dto) {
-        int totalParticipants = activities.stream().mapToInt(Activity::getParticipantCount).sum();
+    private ReportContentDto buildInitialContent(
+            List<Activity> selected,
+            String scope,
+            LocalDate fromDate,
+            LocalDate toDate,
+            ReportGenerateDto dto,
+            String dept,
+            String academicYear) {
+        int totalParticipants = selected.stream().mapToInt(Activity::getParticipantCount).sum();
+        String periodText = "DATE_RANGE".equals(scope)
+                ? fromDate + " to " + toDate
+                : selected.get(0).getActivityDate().toString();
+        String defaultTitle = "DATE_RANGE".equals(scope)
+                ? dept + " Activity Report (" + periodText + ")"
+                : selected.get(0).getTitle();
+        String title = (dto.getReportTitle() == null || dto.getReportTitle().isBlank())
+                ? defaultTitle
+                : dto.getReportTitle().trim();
+        String preparedBy = dto.getPreparedBy().trim();
+        String coordinator = (dto.getCoordinatorSignatoryName() == null || dto.getCoordinatorSignatoryName().isBlank())
+                ? selected.get(0).getCoordinator()
+                : dto.getCoordinatorSignatoryName().trim();
+        String hod = (dto.getHodSignatoryName() == null || dto.getHodSignatoryName().isBlank())
+                ? DEFAULT_HOD_NAME
+                : dto.getHodSignatoryName().trim();
+
         ReportContentDto content = new ReportContentDto();
-        content.setReportTitle(dto.getReportTitle().trim());
-        content.setCollegeName(dto.getCollegeName().trim());
-        content.setDepartmentName(dto.getDepartmentName().trim());
-        content.setAcademicYear(dto.getAcademicYear().trim());
-        content.setPreparedBy(dto.getPreparedBy().trim());
+        content.setReportTitle(title);
+        content.setReportSubtitle(dto.getReportSubtitle() == null ? "" : dto.getReportSubtitle().trim());
+        content.setUniversityName(FIXED_UNIVERSITY_NAME);
+        content.setCollegeName(FIXED_COLLEGE_NAME);
+        content.setCollegeShortName(FIXED_COLLEGE_SHORT_NAME);
+        content.setPrincipalName(FIXED_PRINCIPAL_NAME);
+        content.setDepartmentName(dept);
+        content.setAcademicYear(academicYear);
+        content.setPreparedBy(preparedBy);
         content.setCertificateText(String.format(
-                "This is to certify that the Department Activity Report titled \\"%s\\" compiles %d documented academic activities under the %s, %s, for Academic Year %s, involving %d recorded participants.",
-                dto.getReportTitle().trim(), activities.size(), dto.getDepartmentName().trim(),
-                dto.getCollegeName().trim(), dto.getAcademicYear().trim(), totalParticipants));
-        content.setOverallOutcomes(activities.stream()
-                .map(a -> a.getTitle() + ": " + a.getOutcomes())
+                "This is to certify that the Department Activity Report entitled \\"%s\\" compiles %d departmental academic %s conducted by the %s during the period %s (Academic Year %s), with a total participation of %d attendees. The report documents the summary, objectives, activity-wise details, photographic evidence, consolidated outcomes, and conclusion as per the guidelines prescribed by the department.",
+                title, selected.size(), selected.size() == 1 ? "activity" : "activities", dept, periodText, academicYear, totalParticipants));
+        content.setAcknowledgementText(String.format(
+                "We would like to express our sincere gratitude to the Faculty Coordinator, %s, and all organizing faculty members for their dedication and coordination in conducting these departmental activities.\\n\\n"
+                        + "We are thankful to the Head of the Department, %s, for continuous encouragement and support toward practical, industry-aligned academic initiatives under the %s.\\n\\n"
+                        + "We express our deep sense of gratitude to our respected Principal, %s, for kind support, inspiration, and for providing an excellent academic environment at the college.\\n\\n"
+                        + "We also thank the management of %s, resource persons, staff, and student participants for contributing to the success of these activities.",
+                coordinator, hod, dept, FIXED_PRINCIPAL_NAME, FIXED_COLLEGE_SHORT_NAME));
+        content.setAbstractText(String.format(
+                "This report documents %d %s organized by the %s between %s during the academic year %s, engaging a total of %d participants. Each section presents the verified objectives, session details, resource person information, photographic documentation, and learning outcomes.",
+                selected.size(), selected.size() == 1 ? "activity" : "activities", dept, periodText, academicYear, totalParticipants));
+        content.setOverallOutcomes(selected.stream()
+                .map(a -> "• " + a.getTitle() + ": " + a.getOutcomes())
                 .collect(Collectors.joining("\\n")));
         content.setConclusion(String.format(
-                "Across %d documented activities during Academic Year %s, %d participants engaged in technical and faculty programs recorded by the department.",
-                activities.size(), dto.getAcademicYear().trim(), totalParticipants));
-        content.setCoordinatorSignatoryName(
-                dto.getCoordinatorSignatoryName() == null || dto.getCoordinatorSignatoryName().isBlank()
-                        ? activities.get(0).getCoordinator()
-                        : dto.getCoordinatorSignatoryName().trim());
+                "Across the reporting period (%s), the %s successfully conducted %d %s with %d total participants. All documented objectives and departmental academic outcomes were fulfilled.",
+                periodText, dept, selected.size(), selected.size() == 1 ? "activity" : "activities", totalParticipants));
+        content.setReferencesText("");
+        content.setCoordinatorSignatoryName(coordinator);
         content.setCoordinatorSignatoryTitle("Faculty Coordinator");
-        content.setHodSignatoryName(
-                dto.getHodSignatoryName() == null || dto.getHodSignatoryName().isBlank()
-                        ? "Head of Department"
-                        : dto.getHodSignatoryName().trim());
-        content.setHodSignatoryTitle("HOD, " + dto.getDepartmentName().trim());
+        content.setHodSignatoryName(hod);
+        content.setHodSignatoryTitle("Head of Department");
 
-        List<ReportActivitySectionDto> sections = activities.stream().map(a -> {
+        List<ReportActivitySectionDto> sections = selected.stream().map(act -> {
             ReportActivitySectionDto s = new ReportActivitySectionDto();
-            s.setActivityId(a.getId());
-            s.setAccessionNo(a.getAccessionCode());
-            s.setTitle(a.getTitle());
-            s.setType(a.getType().getDisplayName());
-            s.setDate(a.getActivityDate().toString());
-            s.setVenue(a.getVenue());
-            s.setCoordinator(a.getCoordinator());
-            s.setResourcePerson(a.getResourcePerson());
-            s.setParticipantCount(a.getParticipantCount());
-            s.setObjectives(a.getObjectives());
-            s.setDescription(a.getDescription());
-            s.setOutcomes(a.getOutcomes());
-            for (ActivityPhoto ph : a.getPhotos()) {
+            s.setActivityId(act.getId());
+            s.setAccessionNo(act.getAccessionCode());
+            s.setTitle(act.getTitle());
+            s.setType(act.getType().getDisplayName());
+            s.setDate(act.getActivityDate().toString());
+            s.setVenue(act.getVenue());
+            s.setCoordinator(act.getCoordinator());
+            s.setResourcePerson(act.getResourcePerson());
+            s.setParticipantCount(act.getParticipantCount());
+            s.setObjectives(act.getObjectives());
+            s.setDescription(act.getDescription());
+            s.setOutcomes(act.getOutcomes());
+            for (ActivityPhoto ph : act.getPhotos()) {
                 ReportPhotoCaptionDto pc = new ReportPhotoCaptionDto();
                 pc.setPhotoId(ph.getId());
                 pc.setFileName(ph.getOriginalFilename());
@@ -1514,7 +1843,7 @@ public class ReportServiceImpl implements ReportService {
                 s.getPhotos().add(pc);
             }
             return s;
-        }).toList();
+        }).collect(Collectors.toList());
         content.setActivities(sections);
         return content;
     }
@@ -1587,9 +1916,16 @@ public class ReportController {
 
     @GetMapping
     public String listReports(Model model) {
+        ReportGenerateDto form = new ReportGenerateDto();
+        form.setDepartmentName("DEPARTMENT OF CSE (AI & ML)");
+        form.setHodSignatoryName("Dr. Sumangala Biradar");
+        form.setAcademicYear("2026 – 2027");
         model.addAttribute("reports", reportService.findAll());
-        model.addAttribute("generateForm", new ReportGenerateDto());
+        model.addAttribute("generateForm", form);
         model.addAttribute("activities", activityService.search("", null));
+        model.addAttribute("fixedUniversity", "VISVESVARAYA TECHNOLOGICAL UNIVERSITY, JNANA SANGAMA, BELAGAVI, KARNATAKA");
+        model.addAttribute("fixedCollege", "B.L.D.E. Association's VACHANA PITAMAHA DR. P. G. HALAKATTI COLLEGE OF ENGINEERING AND TECHNOLOGY, VIJAYAPURA – 586103");
+        model.addAttribute("fixedPrincipal", "Dr. Manjunath P.");
         return "reports/list";
     }
 
@@ -1750,58 +2086,66 @@ public class ReportController {
     <div th:if="\${errorMessage}" class="alert alert-error" th:text="\${errorMessage}"></div>
 
     <form th:action="@{/reports/generate}" th:object="\${generateForm}" method="post" class="paper-panel form-stack">
-        <h2>Generate New Draft Report</h2>
-        <div class="form-row-3">
+        <h2>Generate New Department Report Draft</h2>
+        <div class="field" style="background:#f5f5f4;padding:0.75rem;border:1px solid #d6d3d1">
+            <p class="muted" style="margin:0;font-size:0.85rem"><strong>Fixed Institutional Header (locked across all reports):</strong></p>
+            <p style="margin:0.25rem 0 0;font-size:0.9rem" th:text="\${fixedUniversity}">VTU</p>
+            <p style="margin:0.15rem 0 0;font-size:0.9rem" th:text="\${fixedCollege}">BLDEACET</p>
+            <p style="margin:0.15rem 0 0;font-size:0.85rem"><strong>Principal:</strong> <span th:text="\${fixedPrincipal}">Dr. Manjunath P.</span></p>
+        </div>
+        <div class="form-row-2">
             <div class="field">
-                <label>Scope</label>
+                <label>Report Scope *</label>
                 <select th:field="*{scopeType}">
-                    <option value="DATE_RANGE">Date Range</option>
+                    <option value="DATE_RANGE">Date Range (Multiple Activities)</option>
                     <option value="SINGLE_ACTIVITY">Single Activity</option>
                 </select>
             </div>
             <div class="field">
-                <label>From Date</label>
+                <label>Select Activity (for Single Activity scope)</label>
+                <select th:field="*{activityId}">
+                    <option value="">Choose an activity...</option>
+                    <option th:each="a : \${activities}" th:value="\${a.id}" th:text="\${a.activityDate} + ' — ' + \${a.title}"></option>
+                </select>
+            </div>
+            <div class="field">
+                <label>From Date (for Date Range)</label>
                 <input type="date" th:field="*{dateFrom}" />
             </div>
             <div class="field">
-                <label>To Date</label>
+                <label>To Date (for Date Range)</label>
                 <input type="date" th:field="*{dateTo}" />
             </div>
-        </div>
-        <div class="field">
-            <label>Single Activity (used when Scope = Single Activity)</label>
-            <select th:field="*{activityId}">
-                <option value="">Choose activity...</option>
-                <option th:each="a : \${activities}" th:value="\${a.id}" th:text="\${a.activityDate} + ' — ' + \${a.title}"></option>
-            </select>
-        </div>
-        <div class="form-row-2">
             <div class="field">
                 <label>Report Title *</label>
                 <input type="text" th:field="*{reportTitle}" required />
             </div>
             <div class="field">
-                <label>Academic Year *</label>
-                <input type="text" th:field="*{academicYear}" placeholder="2026-27" required />
+                <label>Subtitle (optional)</label>
+                <input type="text" th:field="*{reportSubtitle}" placeholder="e.g., Semester Departmental Activities" />
             </div>
             <div class="field">
-                <label>College Name *</label>
-                <input type="text" th:field="*{collegeName}" required />
-            </div>
-            <div class="field">
-                <label>Department Name *</label>
+                <label>Department Name (Editable) *</label>
                 <input type="text" th:field="*{departmentName}" required />
+            </div>
+            <div class="field">
+                <label>HOD Name (Editable) *</label>
+                <input type="text" th:field="*{hodSignatoryName}" required />
             </div>
             <div class="field">
                 <label>Prepared By *</label>
                 <input type="text" th:field="*{preparedBy}" required />
             </div>
             <div class="field">
-                <label>HOD Signatory Name</label>
-                <input type="text" th:field="*{hodSignatoryName}" />
+                <label>Faculty Coordinator</label>
+                <input type="text" th:field="*{coordinatorSignatoryName}" />
+            </div>
+            <div class="field">
+                <label>Academic Year *</label>
+                <input type="text" th:field="*{academicYear}" placeholder="2026 – 2027" required />
             </div>
         </div>
-        <button type="submit" class="btn-primary">Generate DRAFT</button>
+        <button type="submit" class="btn-primary">Generate Department DRAFT</button>
     </form>
 
     <section class="recent-section" style="margin-top:2rem">
@@ -1867,55 +2211,71 @@ public class ReportController {
     </div>
 
     <form th:action="@{/reports/{id}/save(id=\${report.id})}" th:object="\${content}" method="post" class="paper-panel form-stack">
+        <div class="field" style="background:#f5f5f4;padding:0.75rem;border:1px solid #d6d3d1">
+            <p class="muted" style="margin:0;font-size:0.85rem"><strong>Fixed Institutional Header (locked):</strong></p>
+            <p style="margin:0.2rem 0 0;font-size:0.88rem" th:text="*{universityName}">VTU</p>
+            <p style="margin:0.1rem 0 0;font-size:0.88rem" th:text="*{collegeName}">BLDEACET</p>
+            <p style="margin:0.1rem 0 0;font-size:0.85rem"><strong>Principal:</strong> <span th:text="*{principalName}">Dr. Manjunath P.</span></p>
+        </div>
         <div class="form-row-2">
             <div class="field"><label>Report Title</label><input th:field="*{reportTitle}" /></div>
-            <div class="field"><label>Academic Year</label><input th:field="*{academicYear}" /></div>
-            <div class="field"><label>College</label><input th:field="*{collegeName}" /></div>
-            <div class="field"><label>Department</label><input th:field="*{departmentName}" /></div>
+            <div class="field"><label>Subtitle</label><input th:field="*{reportSubtitle}" /></div>
+            <div class="field"><label>Department Name (Editable)</label><input th:field="*{departmentName}" /></div>
+            <div class="field"><label>HOD Name (Editable)</label><input th:field="*{hodSignatoryName}" /></div>
             <div class="field"><label>Prepared By</label><input th:field="*{preparedBy}" /></div>
+            <div class="field"><label>Academic Year</label><input th:field="*{academicYear}" /></div>
+            <div class="field"><label>Faculty Coordinator</label><input th:field="*{coordinatorSignatoryName}" /></div>
         </div>
         <div class="field">
             <label>Certificate Text</label>
             <textarea rows="3" th:field="*{certificateText}" data-ai-target="certificateText"></textarea>
             <button type="button" class="text-link" onclick="draftWithAi('Certificate', 'certificateText')">Draft with AI (Gemini)</button>
         </div>
+        <div class="field">
+            <label>Acknowledgement</label>
+            <textarea rows="5" th:field="*{acknowledgementText}" data-ai-target="acknowledgementText"></textarea>
+            <button type="button" class="text-link" onclick="draftWithAi('Acknowledgement', 'acknowledgementText')">Draft with AI (Gemini)</button>
+        </div>
+        <div class="field">
+            <label>Abstract</label>
+            <textarea rows="4" th:field="*{abstractText}" data-ai-target="abstractText"></textarea>
+            <button type="button" class="text-link" onclick="draftWithAi('Abstract', 'abstractText')">Draft with AI (Gemini)</button>
+        </div>
 
         <div th:each="act, iter : *{activities}" class="paper-panel" style="padding:1rem;margin:0.5rem 0;border:1px solid var(--border)">
-            <h3 th:text="'Activity ' + \${iter.index + 1} + ': ' + \${act.title}">Activity</h3>
+            <h3 th:text="'3.' + \${iter.index + 1} + ' ' + \${act.title}">Activity</h3>
             <p class="muted" th:text="\${act.date} + ' · ' + \${act.venue} + ' · ' + \${act.participantCount} + ' participants'"></p>
             <div class="field">
                 <label>Objectives</label>
-                <textarea rows="2" th:field="*{activities[__\${iter.index}__].objectives}"></textarea>
+                <textarea rows="3" th:field="*{activities[__\${iter.index}__].objectives}"></textarea>
             </div>
             <div class="field">
                 <label>Detailed Description</label>
-                <textarea rows="3" th:field="*{activities[__\${iter.index}__].description}"></textarea>
+                <textarea rows="4" th:field="*{activities[__\${iter.index}__].description}"></textarea>
             </div>
             <div class="field">
                 <label>Outcomes</label>
-                <textarea rows="2" th:field="*{activities[__\${iter.index}__].outcomes}"></textarea>
+                <textarea rows="3" th:field="*{activities[__\${iter.index}__].outcomes}"></textarea>
             </div>
             <div th:each="ph, pIter : *{activities[__\${iter.index}__].photos}" class="field">
-                <label th:text="'Photo Caption ' + \${pIter.index + 1} + ' (' + \${ph.fileName} + ')'">Caption</label>
+                <label th:text="'Figure 3.' + \${iter.index + 1} + '.' + \${pIter.index + 1} + ' Caption (' + \${ph.fileName} + ')'">Caption</label>
                 <input type="text" th:field="*{activities[__\${iter.index}__].photos[__\${pIter.index}__].caption}" />
             </div>
         </div>
 
         <div class="field">
-            <label>Consolidated Outcomes</label>
-            <textarea rows="4" th:field="*{overallOutcomes}" data-ai-target="overallOutcomes"></textarea>
-            <button type="button" class="text-link" onclick="draftWithAi('Consolidated Outcomes', 'overallOutcomes')">Draft with AI (Gemini)</button>
+            <label>Outcomes Summary</label>
+            <textarea rows="3" th:field="*{overallOutcomes}" data-ai-target="overallOutcomes"></textarea>
+            <button type="button" class="text-link" onclick="draftWithAi('Outcomes', 'overallOutcomes')">Draft with AI (Gemini)</button>
         </div>
         <div class="field">
             <label>Conclusion</label>
             <textarea rows="3" th:field="*{conclusion}" data-ai-target="conclusion"></textarea>
             <button type="button" class="text-link" onclick="draftWithAi('Conclusion', 'conclusion')">Draft with AI (Gemini)</button>
         </div>
-        <div class="form-row-2">
-            <div class="field"><label>Coordinator Name</label><input th:field="*{coordinatorSignatoryName}" /></div>
-            <div class="field"><label>Coordinator Title</label><input th:field="*{coordinatorSignatoryTitle}" /></div>
-            <div class="field"><label>HOD Name</label><input th:field="*{hodSignatoryName}" /></div>
-            <div class="field"><label>HOD Title</label><input th:field="*{hodSignatoryTitle}" /></div>
+        <div class="field">
+            <label>References (optional)</label>
+            <textarea rows="3" th:field="*{referencesText}"></textarea>
         </div>
         <div class="field">
             <label>Revision Note</label>

@@ -385,7 +385,7 @@ export const ActivityFormModal: React.FC<ActivityFormModalProps> = ({
                 type="text"
                 value={coordinator}
                 onChange={(e) => setCoordinator(e.target.value)}
-                placeholder="e.g., Prof. Ramesh Kulkarni"
+                placeholder="Enter faculty coordinator name"
                 className={inputClass}
               />
               {fieldErrors.coordinator && (
